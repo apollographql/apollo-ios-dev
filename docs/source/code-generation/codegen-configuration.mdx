@@ -464,7 +464,7 @@ The top-level properties are:
 | [`appendSchemaTypeFilenameSuffix`](https://www.apollographql.com/docs/ios/docc/documentation/apollocodegenlib/apollocodegenconfiguration/appendSchemaTypeFilenameSuffix) | `true` will add a filename suffix matching the schema type, the default is `false`. This can be used to avoid filename conflicts when operation type names match schema type names. |
 | [`reduceGeneratedSchemaTypes`](https://www.apollographql.com/docs/ios/docc/documentation/apollocodegenlib/apollocodegenconfiguration/outputoptions/reducegeneratedschematypes) | Defaults to `false` which generates `Object` types for all objects that implement any `Interface` referenced in operation documents. Setting this to `true` will only generate `Object` types for objects that are referenced in an operation document or have a `@typePolicy` |
 | [`requireNonOptionalMockFields`](https://www.apollographql.com/docs/ios/docc/documentation/apollocodegenlib/apollocodegenconfiguration/outputoptions/requirenonoptionalmockfields) | When `true`, test mock convenience initializer parameters for non-null schema fields are non-optional and use schema-appropriate defaults. If `reduceGeneratedSchemaTypes` removes every concrete type for an abstract field, its parameter remains non-optional but has no default. Defaults to `true`. Set it to `false` to make all parameters optional for partial test data. |
-| [`selectionSetDebugDescriptionConformance`](https://www.apollographql.com/docs/ios/docc/documentation/apollocodegenlib/apollocodegenconfiguration/outputoptions/selectionsetdebugdescriptionconformance) | Whether the generated schema-level selection set protocols conform to `CustomDebugStringConvertible`. Defaults to `"include"`. Set it to `"exclude"` or `{ "compilationCondition": "<condition>" }` to reduce binary conformance records. |
+| [`selectionSetDebugDescriptionConformance`](https://www.apollographql.com/docs/ios/docc/documentation/apollocodegenlib/apollocodegenconfiguration/outputoptions/selectionsetdebugdescriptionconformance) | Whether the generated schema-level selection set protocols conform to `CustomDebugStringConvertible`. Defaults to `include`. Set this to `exclude`, `debugOnly`, or `{ "compilationCondition": "<condition>" }` to reduce the conformance records in your binary. |
 
 <MultiCodeBlock>
 
@@ -614,14 +614,19 @@ let configuration = ApolloCodegenConfiguration(
 
 Generated selection set types get their `CustomDebugStringConvertible` conformance from the schema-level selection set protocols (`SelectionSet`, `InlineFragment`, `MutableSelectionSet`, and `MutableInlineFragment`) emitted in the generated schema module.
 
-Every protocol conformance declared in a generated type emits a Swift protocol conformance record into your binary. For large schemas with many generated selection set types, these records can increase app launch time. The `selectionSetDebugDescriptionConformance` option lets you control whether these protocols — and therefore every generated selection set type — conform to `CustomDebugStringConvertible`:
+Every protocol conformance defined in a generated type emits a Swift protocol conformance record into your binary. For large schemas with many generated selection set types, these records can increase app launch time. The `selectionSetDebugDescriptionConformance` option lets you control whether these protocols — and therefore every generated selection set type — conform to `CustomDebugStringConvertible`:
 
-* `"include"` (default) — generated selection set types always conform to `CustomDebugStringConvertible`.
-* `"exclude"` — generated selection set types never conform to `CustomDebugStringConvertible`.
-* `{ "compilationCondition": "<condition>" }` — generated selection set types conform to `CustomDebugStringConvertible` only when the given Swift compilation condition (for example `DEBUG`) is active. The `#if` is evaluated in the module that compiles the generated `SchemaMetadata` file, not in each module that consumes the generated operations.
-* `"debugOnly"` — shorthand for `{ "compilationCondition": "DEBUG" }`.
+- `include` (default) — generated selection set types always conform to `CustomDebugStringConvertible`
+- `exclude` — generated selection set types never conform to `CustomDebugStringConvertible`
+- `debugOnly` — generated selection set types conform to `CustomDebugStringConvertible` only when the `DEBUG` compilation condition is active
+- `{ "compilationCondition": "<condition>" }` — generated selection set types conform to `CustomDebugStringConvertible` only when the given Swift compilation condition is active
 
-The `debugDescription` property remains available on all selection set types regardless of this option; only the protocol conformance — and behaviors that depend on it, such as `String(describing:)` output and `as? CustomDebugStringConvertible` casts — is affected. This includes the LLDB `po` command: without the conformance, `po` prints the default reflection-based description of a selection set instead of its `debugDescription`. Use the `DEBUG` compilation condition to keep readable `po` output in debug builds while dropping the conformance from release builds.
+The module that compiles your generated `SchemaMetadata` file evaluates the compilation condition, not each module that consumes your generated operations.
+
+The `debugDescription` property remains available on all selection set types regardless of this option. This option only changes the protocol conformance and the behaviors that depend on it, such as `String(describing:)` output, `as? CustomDebugStringConvertible` casts, and the LLDB `po` command. Without the conformance, `po` prints the default reflection-based description of a selection set instead of its `debugDescription`.
+
+Use `debugOnly` to get readable `po` output in your debug builds while dropping the conformance from your release builds.
+
 <MultiCodeBlock>
 
 ```json title="CLI Configuration JSON"
