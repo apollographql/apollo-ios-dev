@@ -1005,6 +1005,8 @@ public struct ApolloCodegenConfiguration: Codable, Equatable, Sendable {
 
     /// Generated selection set protocols conform to `CustomDebugStringConvertible` only when the
     /// `DEBUG` compilation condition is active. Equivalent to `.compilationCondition("DEBUG")`.
+    ///
+    /// Encoded and decoded in JSON configuration as `"debugOnly"`.
     public static let debugOnly: Self = .compilationCondition("DEBUG")
 
     private enum CodingKeys: String, CodingKey {
@@ -1019,6 +1021,8 @@ public struct ApolloCodegenConfiguration: Codable, Equatable, Sendable {
           self = .include
         case "exclude":
           self = .exclude
+        case "debugOnly":
+          self = .debugOnly
         default:
           throw DecodingError.dataCorrupted(
             DecodingError.Context(
@@ -1044,6 +1048,9 @@ public struct ApolloCodegenConfiguration: Codable, Equatable, Sendable {
       case .exclude:
         var container = encoder.singleValueContainer()
         try container.encode("exclude")
+      case .debugOnly:
+        var container = encoder.singleValueContainer()
+        try container.encode("debugOnly")
       case .compilationCondition(let condition):
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(condition, forKey: .compilationCondition)

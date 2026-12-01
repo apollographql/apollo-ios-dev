@@ -614,21 +614,19 @@ let configuration = ApolloCodegenConfiguration(
 
 Generated selection set types get their `CustomDebugStringConvertible` conformance from the schema-level selection set protocols (`SelectionSet`, `InlineFragment`, `MutableSelectionSet`, and `MutableInlineFragment`) emitted in the generated schema module.
 
-Every protocol conformance declared in a generated type emits a Swift protocol conformance record into your binary. For large schemas with many generated selection set types, these records can measurably increase app launch time. The `selectionSetDebugDescriptionConformance` option lets you control whether these protocols — and therefore every generated selection set type — conform to `CustomDebugStringConvertible`:
+Every protocol conformance declared in a generated type emits a Swift protocol conformance record into your binary. For large schemas with many generated selection set types, these records can increase app launch time. The `selectionSetDebugDescriptionConformance` option lets you control whether these protocols — and therefore every generated selection set type — conform to `CustomDebugStringConvertible`:
 
 * `"include"` (default) — generated selection set types always conform to `CustomDebugStringConvertible`.
 * `"exclude"` — generated selection set types never conform to `CustomDebugStringConvertible`.
 * `{ "compilationCondition": "<condition>" }` — generated selection set types conform to `CustomDebugStringConvertible` only when the given Swift compilation condition (for example `DEBUG`) is active. The `#if` is evaluated in the module that compiles the generated `SchemaMetadata` file, not in each module that consumes the generated operations.
+* `"debugOnly"` — shorthand for `{ "compilationCondition": "DEBUG" }`.
 
 The `debugDescription` property remains available on all selection set types regardless of this option; only the protocol conformance — and behaviors that depend on it, such as `String(describing:)` output and `as? CustomDebugStringConvertible` casts — is affected. This includes the LLDB `po` command: without the conformance, `po` prints the default reflection-based description of a selection set instead of its `debugDescription`. Use the `DEBUG` compilation condition to keep readable `po` output in debug builds while dropping the conformance from release builds.
-
-In Swift codegen setup, `.debugOnly` is a convenience for `.compilationCondition("DEBUG")`.
-
 <MultiCodeBlock>
 
 ```json title="CLI Configuration JSON"
 "options": {
-  "selectionSetDebugDescriptionConformance": { "compilationCondition": "DEBUG" }
+  "selectionSetDebugDescriptionConformance": "debugOnly"
 }
 ```
 
