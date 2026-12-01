@@ -732,17 +732,18 @@ public struct ApolloCodegenConfiguration: Codable, Equatable, Sendable {
     ///
     /// Defaults to `true`.
     public let requireNonOptionalMockFields: Bool
-    /// Whether the generated schema-level selection set protocols conform to
-    /// `Swift.CustomDebugStringConvertible`.
+    /// When ``SelectionSetDebugDescriptionConformance/include``, generated schema-level selection
+    /// set protocols include conformance to `Swift.CustomDebugStringConvertible`.
     ///
-    /// Removing the conformance reduces the number of Swift protocol conformance records emitted
-    /// into the binary, which can improve app launch time for schemas with a large number of
-    /// generated selection set types. With ``SelectionSetDebugDescriptionConformance/compilationCondition(_:)``,
-    /// the conformance is emitted inside a `#if` compilation condition evaluated in the module
-    /// that compiles the generated `SchemaMetadata` file.
+    /// Use ``SelectionSetDebugDescriptionConformance/exclude`` to omit the conformance, or
+    /// ``SelectionSetDebugDescriptionConformance/compilationCondition(_:)`` to include it only
+    /// when the given Swift compilation condition is active in the module that compiles the
+    /// generated `SchemaMetadata` file. ``SelectionSetDebugDescriptionConformance/debugOnly`` is a
+    /// convenience for the `DEBUG` compilation condition.
     ///
-    /// `debugDescription` remains available on all selection set types regardless of this option;
-    /// only the `CustomDebugStringConvertible` conformance is affected.
+    /// `debugDescription` remains available on all selection set types regardless of this option.
+    /// Without the conformance, `String(describing:)`, `debugPrint(_:)`, and the LLDB `po`
+    /// command use the default reflection-based output instead of `debugDescription`.
     ///
     /// Defaults to ``SelectionSetDebugDescriptionConformance/include``.
     public let selectionSetDebugDescriptionConformance: SelectionSetDebugDescriptionConformance
@@ -797,8 +798,8 @@ public struct ApolloCodegenConfiguration: Codable, Equatable, Sendable {
     ///     compatibility with Swift 6.2's default actor isolation (`@MainActor`).
     ///   - requireNonOptionalMockFields: When `true`, generated test mock convenience initializers
     ///     use non-optional parameters and defaults for non-null schema fields.
-    ///   - selectionSetDebugDescriptionConformance: Whether the generated schema-level selection
-    ///     set protocols conform to `Swift.CustomDebugStringConvertible`.
+    ///   - selectionSetDebugDescriptionConformance: When `.include`, generated schema-level
+    ///     selection set protocols include conformance to `Swift.CustomDebugStringConvertible`.
     public init(
       additionalCapitalizationRules: [CapitalizationRule] = Default.additionalCapitalizationRules,
       additionalInflectionRules: [InflectionRule] = Default.additionalInflectionRules,
@@ -1001,6 +1002,10 @@ public struct ApolloCodegenConfiguration: Codable, Equatable, Sendable {
     /// provided Swift compilation condition (for example `DEBUG`) is active in the module that
     /// compiles the generated `SchemaMetadata` file.
     case compilationCondition(String)
+
+    /// Generated selection set protocols conform to `CustomDebugStringConvertible` only when the
+    /// `DEBUG` compilation condition is active. Equivalent to `.compilationCondition("DEBUG")`.
+    public static let debugOnly: Self = .compilationCondition("DEBUG")
 
     private enum CodingKeys: String, CodingKey {
       case compilationCondition

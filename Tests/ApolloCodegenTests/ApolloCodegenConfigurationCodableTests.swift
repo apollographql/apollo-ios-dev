@@ -502,6 +502,11 @@ class ApolloCodegenConfigurationCodableTests: XCTestCase {
     expect(actual).to(equal(expected))
   }
 
+  func test__selectionSetDebugDescriptionConformance__debugOnly__equalsDebugCompilationCondition() {
+    expect(ApolloCodegenConfiguration.SelectionSetDebugDescriptionConformance.debugOnly)
+      .to(equal(.compilationCondition("DEBUG")))
+  }
+
   // MARK: - Composition Tests
 
   func encodedValue(_ case: ApolloCodegenConfiguration.Composition) -> String {

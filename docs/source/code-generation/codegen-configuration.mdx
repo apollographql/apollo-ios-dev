@@ -620,7 +620,9 @@ Every protocol conformance declared in a generated type emits a Swift protocol c
 * `"exclude"` — generated selection set types never conform to `CustomDebugStringConvertible`.
 * `{ "compilationCondition": "<condition>" }` — generated selection set types conform to `CustomDebugStringConvertible` only when the given Swift compilation condition (for example `DEBUG`) is active. The `#if` is evaluated in the module that compiles the generated `SchemaMetadata` file, not in each module that consumes the generated operations.
 
-The `debugDescription` property remains available on all selection set types regardless of this option; only the protocol conformance — and behaviors that depend on it, such as `String(describing:)` output and `as? CustomDebugStringConvertible` casts — is affected.
+The `debugDescription` property remains available on all selection set types regardless of this option; only the protocol conformance — and behaviors that depend on it, such as `String(describing:)` output and `as? CustomDebugStringConvertible` casts — is affected. This includes the LLDB `po` command: without the conformance, `po` prints the default reflection-based description of a selection set instead of its `debugDescription`. Use the `DEBUG` compilation condition to keep readable `po` output in debug builds while dropping the conformance from release builds.
+
+In Swift codegen setup, `.debugOnly` is a convenience for `.compilationCondition("DEBUG")`.
 
 <MultiCodeBlock>
 
@@ -634,7 +636,7 @@ The `debugDescription` property remains available on all selection set types reg
 let configuration = ApolloCodegenConfiguration(
   // ... other properties not shown
   options: ApolloCodegenConfiguration.OutputOptions(
-    selectionSetDebugDescriptionConformance: .compilationCondition("DEBUG")
+    selectionSetDebugDescriptionConformance: .debugOnly
   )
 )
 ```
