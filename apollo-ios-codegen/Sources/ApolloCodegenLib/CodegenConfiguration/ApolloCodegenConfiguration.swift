@@ -734,6 +734,21 @@ public struct ApolloCodegenConfiguration: Codable, Equatable, Sendable {
     ///
     /// Defaults to `true`.
     public let requireNonOptionalMockFields: Bool
+    /// When ``SelectionSetDebugDescriptionConformance/include``, generated schema-level selection
+    /// set protocols include conformance to `Swift.CustomDebugStringConvertible`.
+    ///
+    /// Use ``SelectionSetDebugDescriptionConformance/exclude`` to omit the conformance, or
+    /// ``SelectionSetDebugDescriptionConformance/compilationCondition(_:)`` to include it only
+    /// when the given Swift compilation condition is active in the module that compiles the
+    /// generated `SchemaMetadata` file. ``SelectionSetDebugDescriptionConformance/debugOnly`` is a
+    /// convenience for the `DEBUG` compilation condition.
+    ///
+    /// `debugDescription` remains available on all selection set types regardless of this option.
+    /// Without the conformance, `String(describing:)`, `debugPrint(_:)`, and the LLDB `po`
+    /// command use the default reflection-based output instead of `debugDescription`.
+    ///
+    /// Defaults to ``SelectionSetDebugDescriptionConformance/include``.
+    public let selectionSetDebugDescriptionConformance: SelectionSetDebugDescriptionConformance
 
     /// Default property values
     public struct Default {
@@ -751,6 +766,7 @@ public struct ApolloCodegenConfiguration: Codable, Equatable, Sendable {
       public static let pruneGeneratedFiles: Bool = true
       public static let appendSchemaTypeFilenameSuffix: Bool = false
       public static let requireNonOptionalMockFields: Bool = true
+      public static let selectionSetDebugDescriptionConformance: SelectionSetDebugDescriptionConformance = .include
       #if compiler(>=6.2)
       public static let markTypesNonisolated: Bool = true
       #else
@@ -784,6 +800,8 @@ public struct ApolloCodegenConfiguration: Codable, Equatable, Sendable {
     ///     compatibility with Swift 6.2's default actor isolation (`@MainActor`).
     ///   - requireNonOptionalMockFields: When `true`, generated test mock convenience initializers
     ///     use non-optional parameters and defaults for non-null schema fields.
+    ///   - selectionSetDebugDescriptionConformance: When `.include`, generated schema-level
+    ///     selection set protocols include conformance to `Swift.CustomDebugStringConvertible`.
     public init(
       additionalCapitalizationRules: [CapitalizationRule] = Default.additionalCapitalizationRules,
       additionalInflectionRules: [InflectionRule] = Default.additionalInflectionRules,
@@ -798,7 +816,8 @@ public struct ApolloCodegenConfiguration: Codable, Equatable, Sendable {
       pruneGeneratedFiles: Bool = Default.pruneGeneratedFiles,
       appendSchemaTypeFilenameSuffix: Bool = Default.appendSchemaTypeFilenameSuffix,
       markTypesNonisolated: Bool = Default.markTypesNonisolated,
-      requireNonOptionalMockFields: Bool = Default.requireNonOptionalMockFields
+      requireNonOptionalMockFields: Bool = Default.requireNonOptionalMockFields,
+      selectionSetDebugDescriptionConformance: SelectionSetDebugDescriptionConformance = Default.selectionSetDebugDescriptionConformance
     ) {
       self.additionalCapitalizationRules = additionalCapitalizationRules
       self.additionalInflectionRules = additionalInflectionRules
@@ -814,6 +833,7 @@ public struct ApolloCodegenConfiguration: Codable, Equatable, Sendable {
       self.appendSchemaTypeFilenameSuffix = appendSchemaTypeFilenameSuffix
       self.markTypesNonisolated = markTypesNonisolated
       self.requireNonOptionalMockFields = requireNonOptionalMockFields
+      self.selectionSetDebugDescriptionConformance = selectionSetDebugDescriptionConformance
     }
 
     // MARK: Codable
@@ -834,6 +854,7 @@ public struct ApolloCodegenConfiguration: Codable, Equatable, Sendable {
       case appendSchemaTypeFilenameSuffix
       case markTypesNonisolated
       case requireNonOptionalMockFields
+      case selectionSetDebugDescriptionConformance
     }
 
     public init(from decoder: any Decoder) throws {
@@ -923,6 +944,12 @@ public struct ApolloCodegenConfiguration: Codable, Equatable, Sendable {
           Bool.self,
           forKey: .requireNonOptionalMockFields
         ) ?? Default.requireNonOptionalMockFields
+
+      selectionSetDebugDescriptionConformance =
+        try values.decodeIfPresent(
+          SelectionSetDebugDescriptionConformance.self,
+          forKey: .selectionSetDebugDescriptionConformance
+        ) ?? Default.selectionSetDebugDescriptionConformance
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -944,6 +971,12 @@ public struct ApolloCodegenConfiguration: Codable, Equatable, Sendable {
       if !self.requireNonOptionalMockFields {
         try container.encode(false, forKey: .requireNonOptionalMockFields)
       }
+      if self.selectionSetDebugDescriptionConformance != Default.selectionSetDebugDescriptionConformance {
+        try container.encode(
+          self.selectionSetDebugDescriptionConformance,
+          forKey: .selectionSetDebugDescriptionConformance
+        )
+      }
     }
   }
 
@@ -953,6 +986,78 @@ public struct ApolloCodegenConfiguration: Codable, Equatable, Sendable {
   public enum Composition: String, Codable, Equatable, Sendable {
     case include
     case exclude
+  }
+
+  /// ``SelectionSetDebugDescriptionConformance`` controls whether the generated schema-level
+  /// selection set protocols (`SelectionSet`, `InlineFragment`, `MutableSelectionSet`, and
+  /// `MutableInlineFragment`) inherit `Swift.CustomDebugStringConvertible`.
+  ///
+  /// Removing the conformance reduces the number of Swift protocol conformance records emitted
+  /// into the binary, which can improve app launch time for schemas with a large number of
+  /// generated selection set types.
+  public enum SelectionSetDebugDescriptionConformance: Codable, Equatable, Sendable {
+    /// Generated selection set protocols always conform to `CustomDebugStringConvertible`.
+    case include
+    /// Generated selection set protocols never conform to `CustomDebugStringConvertible`.
+    case exclude
+    /// Generated selection set protocols conform to `CustomDebugStringConvertible` only when the
+    /// provided Swift compilation condition (for example `DEBUG`) is active in the module that
+    /// compiles the generated `SchemaMetadata` file.
+    case compilationCondition(String)
+
+    /// Generated selection set protocols conform to `CustomDebugStringConvertible` only when the
+    /// `DEBUG` compilation condition is active. Equivalent to `.compilationCondition("DEBUG")`.
+    ///
+    /// Encoded and decoded in JSON configuration as `"debugOnly"`.
+    public static let debugOnly: Self = .compilationCondition("DEBUG")
+
+    private enum CodingKeys: String, CodingKey {
+      case compilationCondition
+    }
+
+    public init(from decoder: any Decoder) throws {
+      if let container = try? decoder.singleValueContainer(),
+         let stringValue = try? container.decode(String.self) {
+        switch stringValue {
+        case "include":
+          self = .include
+        case "exclude":
+          self = .exclude
+        case "debugOnly":
+          self = .debugOnly
+        default:
+          throw DecodingError.dataCorrupted(
+            DecodingError.Context(
+              codingPath: decoder.codingPath,
+              debugDescription: "Invalid SelectionSetDebugDescriptionConformance value '\(stringValue)'."
+            )
+          )
+        }
+        return
+      }
+
+      let container = try decoder.container(keyedBy: CodingKeys.self)
+      self = .compilationCondition(
+        try container.decode(String.self, forKey: .compilationCondition)
+      )
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      switch self {
+      case .include:
+        var container = encoder.singleValueContainer()
+        try container.encode("include")
+      case .exclude:
+        var container = encoder.singleValueContainer()
+        try container.encode("exclude")
+      case .debugOnly:
+        var container = encoder.singleValueContainer()
+        try container.encode("debugOnly")
+      case .compilationCondition(let condition):
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(condition, forKey: .compilationCondition)
+      }
+    }
   }
 
   /// ``ConversionStrategies`` configures rules for how to convert the names of values from the
