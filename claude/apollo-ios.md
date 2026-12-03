@@ -7,7 +7,7 @@ Core Apollo iOS SDK providing networking, caching, and the client API for GraphQ
 - **Apollo** (`Sources/Apollo/`) — Core networking, caching, and client. Main public API is `ApolloClient`.
 - **ApolloAPI** (`Sources/ApolloAPI/`) — Protocols and types that generated code conforms to (SelectionSet, DataDict, GraphQLOperation, etc.).
 - **ApolloSQLite** (`Sources/ApolloSQLite/`) — SQLite-backed normalized cache implementation.
-- **ApolloWebSocket** (`Sources/ApolloWebSocket/`) — WebSocket transport for subscriptions using `graphql-transport-ws` protocol.
+- **ApolloWebSocket** (`Sources/ApolloWebSocket/`) — WebSocket transport (`graphql-transport-ws` protocol) for queries, mutations, and subscriptions. Read `claude/apollo-ios/Sources/ApolloWebSocket/CLAUDE.md` before working in it.
 - **ApolloTestSupport** (`Sources/ApolloTestSupport/`) — Public test utilities and mock helpers.
 
 ## Architecture

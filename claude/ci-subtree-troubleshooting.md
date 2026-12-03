@@ -18,7 +18,22 @@ If any step fails, the runner exits without ever pushing the broken rejoin metad
 
 ### Why no pull?
 
-The action used to run `git subtree pull --squash` before `split`. That step existed to defensively bring upstream commits into dev — but in our setup, upstream never has commits dev doesn't, so the pull was always either a no-op or a problem. The May 2026 incident (below) showed it was a self-perpetuating failure source. Removed in PR #990 (or whatever).
+The action used to run `git subtree pull --squash` before `split`. That step existed to defensively bring upstream commits into dev — but in our setup, upstream never has commits dev doesn't, so the pull was always either a no-op or a problem. The May 2026 incident (below) showed it was a self-perpetuating failure source. Removed in PR #993.
+
+## Required setting: the `pull_request_target` Actions policy
+
+Since December 2, 2026, GitHub blocks the `pull_request_target` event on public repositories unless an Actions policy allows it (Settings → Actions → Policies). Each repository needs its own policy, scoped to the workflow files that use the event:
+
+| Repository | Workflow files |
+|---|---|
+| `apollo-ios-dev` | `.github/workflows/pr-subtree-push.yml`, `.github/workflows/check-pr-metadata.yml` |
+| `apollo-ios`, `apollo-ios-codegen`, `apollo-ios-pagination` | `.github/workflows/pr-close.yml` |
+
+Keep the policy scoped to those files and to that one event. These workflows are safe under `pull_request_target` because none of them checks out or runs a pull request's code; a workflow that does must not be added to the policy. See GitHub's [Securely using `pull_request_target`](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target).
+
+**Symptom when the policy is missing:** the run ends in `startup_failure` with no jobs, and the run page shows "GitHub restricts `pull_request_target` on public repositories by default." Nothing is split or pushed, and a release PR does not trigger `publish-release`.
+
+**Recovery:** a run blocked this way cannot be re-run ("This workflow run cannot be retried"). Fix the policy, then merge any PR: the split works from the whole branch history, so the next successful run pushes everything the blocked runs missed. This happened on December 3, 2026, when the pushes for PRs #1113 and #1114 were blocked.
 
 ## Historical incident: macos-26 runner segfault in `git subtree split` (July 2026)
 
