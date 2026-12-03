@@ -122,6 +122,8 @@ Primary CI is **GitHub Actions** (`.github/workflows/ci-tests.yml`). CircleCI (`
 
 Automated PR review and upstream issue triage run through `claude-code-action`; see `.github/claude-automation.md` for the workflows, outcomes, and required secrets. Claude's standing instructions for those runs live in `.github/claude/`.
 
+Workflows triggered by `pull_request_target` (`pr-subtree-push.yml`, `check-pr-metadata.yml`) only run because a repository Actions policy allows that event for those files. A new `pull_request_target` workflow fails at startup until it is added to the policy; see `claude/ci-subtree-troubleshooting.md`.
+
 ### GitHub CLI Quirks
 - `gh pr edit` may fail with GraphQL deprecation errors for repos using Projects (classic). Use `gh api repos/{owner}/{repo}/pulls/{number} -X PATCH -f title="..." -f body="..."` as a workaround.
 
