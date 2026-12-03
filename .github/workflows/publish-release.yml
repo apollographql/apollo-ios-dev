@@ -3,6 +3,9 @@ name: "Publish Release"
 on:
   workflow_dispatch
 
+permissions:
+  contents: write
+
 jobs:
   publish-release:
     runs-on: macos-latest
@@ -10,11 +13,11 @@ jobs:
     steps:
       # Checkout apollo-ios-dev repo
       - name: Checkout apollo-ios-dev Repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       # Checkout apollo-ios repo
       - name: Checkout apollo-ios Repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: apollographql/apollo-ios
           path: "checkout/apollo-ios"
@@ -22,7 +25,7 @@ jobs:
 
       # Checkout apollo-ios-codegen repo
       - name: Checkout apollo-ios-codegen Repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: apollographql/apollo-ios-codegen
           path: "checkout/apollo-ios-codegen"
@@ -30,7 +33,7 @@ jobs:
 
       # Setup SSH Keys
       - name: Setup SSH Keys
-        uses: webfactory/ssh-agent@v0.7.0
+        uses: webfactory/ssh-agent@836c84ec59a0e7bc0eabc79988384eb567561ee2 # v0.7.0
         with:
           ssh-private-key: |
             ${{ secrets.APOLLO_IOS_DEPLOY_KEY }}
@@ -46,19 +49,23 @@ jobs:
         shell: bash
         run: |
           releaseVersion=$(sh apollo-ios/scripts/get-version.sh)
-          echo "RELEASE_VERSION=$releaseVersion" >> ${GITHUB_ENV}
+          if ! [[ "$releaseVersion" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$ ]]; then
+            echo "::error::Unexpected version '$releaseVersion' from get-version.sh"
+            exit 1
+          fi
+          echo "RELEASE_VERSION=$releaseVersion" >> "$GITHUB_ENV"
 
       # Tag Dev, ios, and codegen repos
       - name: Tag Commits
         shell: bash
         run: |
-          git tag ${{ env.RELEASE_VERSION }}
+          git tag "$RELEASE_VERSION"
           git push --tags
           cd checkout/apollo-ios
-          git tag ${{ env.RELEASE_VERSION }}
+          git tag "$RELEASE_VERSION"
           git push --tags
           cd ../apollo-ios-codegen
-          git tag ${{ env.RELEASE_VERSION }}
+          git tag "$RELEASE_VERSION"
           git push --tags
 
       # Extract release notes from CHANGELOG.md
@@ -76,13 +83,13 @@ jobs:
           GH_TOKEN: ${{ secrets.APOLLO_IOS_PAT }}
           RELEASE_NOTES: ${{ steps.release-notes.outputs.release-notes }}
         run: |
-          gh release create ${{ env.RELEASE_VERSION }} 'apollo-ios/CLI/apollo-ios-cli.tar.gz#apollo-ios-cli.tar.gz' -d --repo "apollographql/apollo-ios" -t "${{ env.RELEASE_VERSION }}" --notes "$RELEASE_NOTES"
+          gh release create "$RELEASE_VERSION" 'apollo-ios/CLI/apollo-ios-cli.tar.gz#apollo-ios-cli.tar.gz' -d --repo "apollographql/apollo-ios" -t "$RELEASE_VERSION" --notes "$RELEASE_NOTES"
 
       - name: Create Draft Release (`apollo-ios-codegen`)
         shell: bash
         run: |
-          release_note="This release is tied to the ${{ env.RELEASE_VERSION }} release of the apollo-ios repo, release notes can be found [here](https://github.com/apollographql/apollo-ios/releases/tag/${{ env.RELEASE_VERSION }})."
-          gh release create ${{ env.RELEASE_VERSION }} -d --repo "apollographql/apollo-ios-codegen" -t "${{ env.RELEASE_VERSION }}" --notes "$release_note"
+          release_note="This release is tied to the $RELEASE_VERSION release of the apollo-ios repo, release notes can be found [here](https://github.com/apollographql/apollo-ios/releases/tag/$RELEASE_VERSION)."
+          gh release create "$RELEASE_VERSION" -d --repo "apollographql/apollo-ios-codegen" -t "$RELEASE_VERSION" --notes "$release_note"
         env:
           GH_TOKEN: ${{ secrets.APOLLO_IOS_PAT }}
 
@@ -90,6 +97,7 @@ jobs:
       - name: Dispatch apollo-ios-xcframework
         shell: bash
         run: |
-          gh workflow run release-new-version.yml -f localRef=${{ github.ref_name }} -f remoteRef=${{ env.RELEASE_VERSION }} --repo "apollographql/apollo-ios-xcframework"
+          gh workflow run release-new-version.yml -f localRef="$LOCAL_REF" -f remoteRef="$RELEASE_VERSION" --repo "apollographql/apollo-ios-xcframework"
         env:
           GH_TOKEN: ${{ secrets.APOLLO_IOS_PAT }}
+          LOCAL_REF: ${{ github.ref_name }}

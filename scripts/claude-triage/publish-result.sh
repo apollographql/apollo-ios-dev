@@ -12,6 +12,11 @@
 # Dedup is a small state file (issue -> last triaged-at) maintained by
 # triage-state.sh; every outcome stamps it.
 #
+# Runs in its own job, on a runner Claude never touched. The result file and the
+# files beside it come from the triage job's artifact and are untrusted: a fix
+# arrives as fix.bundle, is imported as a branch without being checked out, and
+# is published only if it stays clear of the protected paths below.
+#
 # Usage: publish-result.sh <result.json>
 #
 # Environment:
@@ -28,7 +33,7 @@
 #   TRIAGE_LABEL           default claude-triage (applied to fix PRs)
 #   ASSIGNEE               GitHub login requested as reviewer on fix PRs
 #   AUTO_COMMENT           default true; "false" disables posting even when configured
-#   TRIAGED_AT             ISO-8601 time the triage run read the issue (default: now)
+#   TRIAGED_AT             ISO-8601 UTC time recorded before triage began (default: now)
 #   TRIGGER_REASON         new | reporter-followup | manual (informational)
 #   RUN_URL                link to the workflow run
 #   ISSUE_NUMBER           upstream issue number (required)
@@ -45,12 +50,14 @@ TRIAGE_LABEL="${TRIAGE_LABEL:-claude-triage}"
 AUTO_COMMENT="${AUTO_COMMENT:-true}"
 UPSTREAM_TOKEN="${UPSTREAM_TOKEN:-}"
 UPSTREAM_DISPATCH_TOKEN="${UPSTREAM_DISPATCH_TOKEN:-}"
-TRIAGED_AT="${TRIAGED_AT:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
+TRIAGED_AT="${TRIAGED_AT:-}"
+[[ "$TRIAGED_AT" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]] || TRIAGED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 RUN_URL="${RUN_URL:-}"
 n="${ISSUE_NUMBER:?ISSUE_NUMBER is required}"
 [[ "$n" =~ ^[0-9]+$ ]] || { echo "ISSUE_NUMBER must be an integer" >&2; exit 2; }
 tmp="${RUNNER_TEMP:-/tmp}"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+result_dir="$(dirname "$result_file")"
 issue_url="https://github.com/${UPSTREAM_REPO}/issues/${n}"
 branch="claude/triage/apollo-ios-${n}"
 push_url="https://x-access-token:${GH_TOKEN}@github.com/${DEV_REPO}.git"
@@ -81,20 +88,46 @@ sanitize_internal() {
   sed -e '/<!-- *claude-triage/d' -e "s/@\([A-Za-z0-9]\)/@${zwsp}\1/g"
 }
 
+# Model- and reporter-authored text shown in Slack: keep it from forming links or mentions.
+slack_escape() {
+  sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'
+}
+
 remote_branch_exists() {
   git ls-remote --exit-code --heads origin "$1" >/dev/null 2>&1
 }
 
-# Preserve whatever Claude left uncommitted, then make the tree safe to branch from.
-if [[ -n "$(git status --porcelain)" ]]; then
-  git status --porcelain >"$tmp/uncommitted-status.txt"
-  git diff >"$tmp/uncommitted.diff" || true
-  git diff --cached >>"$tmp/uncommitted.diff" || true
-  echo "Uncommitted changes found; saved to the run artifact and discarded." >&2
-  git reset -q --hard
-  git clean -fdq
-fi
+# A triage fix may change library sources and tests only. Everything here either
+# runs with credentials in CI or a release, is executed by the build before a
+# person has read the PR, or steers the automation itself.
+protected_paths='^(\.github|\.githooks|\.circleci|\.claude|claude|scripts|Tuist|SwiftScripts)/'
+protected_paths+='|^apollo-ios[^/]*/(\.github|scripts|CLI|Plugins)/'
+protected_paths+='|(^|/)(Package\.swift|Package\.resolved|CHANGELOG\.md|CLAUDE\.md|[Mm]akefile|Project\.swift|Workspace\.swift|\.mise\.toml|\.mcp\.json|\.gitmodules|\.gitattributes|package\.json|package-lock\.json)$'
+protected_paths+='|\.sh$'
+
+# Prints why the branch may not be published, or nothing when it may.
+fix_violation() {
+  local range="origin/main...$1" raw hits
+  raw="$(git diff --no-renames --raw "$range" 2>/dev/null)" || { echo "it does not branch from main"; return 0; }
+  if awk '$2 == "120000" || $2 == "160000" { found = 1 } END { exit !found }' <<<"$raw"; then
+    echo "it adds a symlink or submodule"
+    return 0
+  fi
+  hits="$(git diff --no-renames -z --name-only "$range" | tr '\0' '\n' | grep -E "$protected_paths" | head -5 | tr '\n' ' ' || true)"
+  [[ -n "$hits" ]] && echo "it changes protected paths: ${hits% }"
+  return 0
+}
+
 git fetch -q origin "+refs/heads/main:refs/remotes/origin/main"
+
+if [[ -f "$result_dir/fix.bundle" && ! -L "$result_dir/fix.bundle" ]]; then
+  if git bundle verify -q "$result_dir/fix.bundle" >/dev/null 2>&1 &&
+     git -c transfer.fsckObjects=true fetch -q --no-tags "$result_dir/fix.bundle" "+refs/heads/${branch}:refs/heads/${branch}" 2>/dev/null; then
+    echo "Imported fix branch '${branch}' from the triage artifact." >&2
+  else
+    echo "fix.bundle could not be imported as '${branch}'; no fix will be published." >&2
+  fi
+fi
 
 if [[ ! -s "$result_file" ]] || ! jq -e . "$result_file" >/dev/null 2>&1; then
   stamp_state
@@ -174,6 +207,9 @@ if [[ "$category" == "bug" && "$confidence" == "high" && -n "$fix_branch" && "$f
        [[ "$(git rev-list --count "origin/main..$fix_branch")" -eq 0 ]]; then
     echo "Fix branch '$fix_branch' has no commits ahead of origin/main." >&2
     confidence="medium"; confidence_reason="${confidence_reason} (Fix branch was empty at publish time.)"
+  elif violation="$(fix_violation "$fix_branch")" && [[ -n "$violation" ]]; then
+    echo "Refusing fix: ${violation}." >&2
+    confidence="medium"; confidence_reason="${confidence_reason} (Fix was not published: ${violation}.)"
   elif remote_branch_exists "$fix_branch" && ! git merge-base --is-ancestor "origin/$fix_branch" "$fix_branch" 2>/dev/null; then
     echo "Remote '$fix_branch' has commits this run does not include; not overwriting." >&2
     confidence="medium"; confidence_reason="${confidence_reason} (Remote branch already had other commits; fix not pushed.)"
@@ -183,12 +219,13 @@ if [[ "$category" == "bug" && "$confidence" == "high" && -n "$fix_branch" && "$f
 fi
 
 # Shared Slack body: everything a maintainer needs without leaving Slack.
-details="$(printf '*%s* (apollo-ios#%s) — %s / %s confidence\n%s\n\n%s' "$title" "$n" "$category" "$confidence" "$issue_url" "$summary")"
-[[ -n "$confidence_reason" ]] && details+="${nl}_${confidence_reason}_"
-[[ -n "$affected" ]] && details+="${nl}Affected: \`${affected}\`"
-[[ -n "$related" ]] && details+="${nl}${nl}*Related:*${nl}${related}"
-[[ -n "$questions" ]] && details+="${nl}${nl}*Questions for you:*${nl}${questions}"
-if [[ -s "$tmp/uncommitted-status.txt" ]]; then
+esc() { printf '%s' "$1" | slack_escape; }
+details="$(printf '*%s* (apollo-ios#%s) — %s / %s confidence\n%s\n\n%s' "$(esc "$title")" "$n" "$category" "$confidence" "$issue_url" "$(esc "$summary")")"
+[[ -n "$confidence_reason" ]] && details+="${nl}_$(esc "$confidence_reason")_"
+[[ -n "$affected" ]] && details+="${nl}Affected: \`$(esc "$affected")\`"
+[[ -n "$related" ]] && details+="${nl}${nl}*Related:*${nl}$(esc "$related")"
+[[ -n "$questions" ]] && details+="${nl}${nl}*Questions for you:*${nl}$(esc "$questions")"
+if [[ -s "$result_dir/uncommitted-status.txt" ]]; then
   details+="${nl}${nl}_Uncommitted changes from the run were discarded; the diff is in the run artifact._"
 fi
 
@@ -225,6 +262,7 @@ elif [[ -n "$posted_comment_url" ]]; then
 else
   draft_block=""
   if [[ -n "$response_draft" ]]; then
+    response_draft="$(esc "$response_draft")"
     if [[ "$post_unconfirmed" == true ]]; then
       draft_block="${nl}${nl}:warning: *A reply was dispatched to the upstream relay but not confirmed. Check the issue before posting this manually:*${nl}${response_draft}"
     else

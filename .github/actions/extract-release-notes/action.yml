@@ -17,9 +17,12 @@ runs:
     - name: Extract Release Notes
       id: extract
       shell: bash
+      env:
+        CHANGELOG_PATH: ${{ inputs.changelog-path }}
+        VERSION_NUMBER: ${{ inputs.versionNumber }}
       run: |
-        changelog_file="${{ inputs.changelog-path }}"
-        version_header="## v${{ inputs.versionNumber }}"
+        changelog_file="$CHANGELOG_PATH"
+        version_header="## v${VERSION_NUMBER}"
 
         # Find the section for this version between the version header and the next version header
         release_notes=$(awk "
@@ -28,9 +31,10 @@ runs:
           found { print }
         " "$changelog_file" | sed -e :a -e '/^\s*$/d;N;/\n$/ba')
 
-        # Save to output using heredoc
+        # Save to output using a heredoc with a delimiter the notes cannot contain
+        delimiter="EOF_$(openssl rand -hex 16)"
         {
-          echo "release-notes<<EOF"
+          echo "release-notes<<${delimiter}"
           echo "$release_notes"
-          echo "EOF"
-        } >> $GITHUB_OUTPUT
+          echo "${delimiter}"
+        } >> "$GITHUB_OUTPUT"
