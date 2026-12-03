@@ -11,7 +11,7 @@ Single module: **ApolloPagination** (`Sources/ApolloPagination/`)
 ### Core Types
 - `GraphQLQueryPager<Model>` — Main public API. A Combine `Publisher` that manages paginated GraphQL queries with type-erased output.
 - `GraphQLQueryPagerCoordinator` — Internal `actor` managing pagination state, watchers, and page storage. Uses `OrderedDictionary` to preserve page order.
-- `GraphQLQueryPagerOutput` — Contains `previousPages`, `initialPage`, and `nextPages` arrays.
+- `PaginationOutput` (in `GraphQLQueryPagerOutput.swift`) — Contains `previousPages`, `initialPage`, and `nextPages` arrays.
 
 ### Pagination Strategies
 All conform to the `PaginationInfo` protocol (`canLoadNext`, `canLoadPrevious`):

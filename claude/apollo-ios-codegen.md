@@ -24,7 +24,7 @@ Code generation engine that compiles GraphQL schemas and operations into Swift t
 - `ApolloCodegen.build()` — Main entry point (async)
 - `ApolloCodegenConfiguration` — Root configuration (Codable, Sendable)
 - `IRBuilder` — Converts compilation results to IR
-- `FileGenerator` subclasses — One per generated file type
+- `FileGenerator` conformers — One per generated file type (`FileGenerator` is a protocol)
 
 ### CLI Commands
 Defined in `Sources/CodegenCLI/Commands/`:
@@ -32,14 +32,6 @@ Defined in `Sources/CodegenCLI/Commands/`:
 - `FetchSchema` — Download schema via introspection
 - `Initialize` — Create initial configuration file
 - `GenerateOperationManifest` — Create persisted queries manifest
-
-## Build Commands
-Targets live in `makefile` (lowercase) in this directory.
-- `make build` — Build release target
-- `make build-cli` — Build CLI for current platform
-- `make build-cli-universal` — Universal binary (arm64 + x86_64)
-- `make archive-cli-for-release` — Universal binary + `apollo-ios-cli.tar.gz`
-- `make clean` / `make wipe` — Clean build artifacts
 
 ## Testing
 This package declares no `testTarget`, so `swift test` finds nothing to run. Tests live in the parent `apollo-ios-dev` repo — use the `ApolloCodegenTests` scheme with `Apollo-CodegenTestPlan`.

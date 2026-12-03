@@ -24,7 +24,7 @@ Connection waiters use `[CheckedContinuation<Void, any Error>]` array pattern (s
 
 ## Subscriber Registry
 
-- Lives in `SubscriberRegistry.swift`, keyed by `OperationID` (auto-incrementing `Int`)
+- Lives in `SubscriberRegistry.swift`, keyed by `OperationID` (a `String` from the configured `OperationMessageIdCreator`)
 - Each subscriber gets an `AsyncThrowingStream<JSONObject, Error>.Continuation` and stores the operation type
 - `didReceive(message:)` routes `next` payloads to subscriber by ID, `complete` finishes the stream
 - On disconnect: non-subscriptions are terminated **immediately** with the actual error (before reconnection), subscriptions survive for re-subscribe
@@ -65,4 +65,4 @@ Tests live in `Tests/ApolloTests/WebSocket/`. Mock infrastructure in `Tests/Apol
 
 ### Running WebSocket tests
 
-Use the Xcode MCP `RunSomeTests` tool (see root CLAUDE.md "Tool Preferences"). Target: `ApolloTests`, test identifier: `WebSocketTests`.
+Use the Xcode MCP `RunSomeTests` tool (see root CLAUDE.md "Testing"). Target: `ApolloTests`, test identifier: `WebSocketTests`.
