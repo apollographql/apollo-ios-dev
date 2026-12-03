@@ -128,7 +128,9 @@ jobs:
   # Publishes the verdict as the "Claude review" commit status. `statuses: write`
   # can set any status on any commit, so it lives here, in a job the model never
   # runs in, and the verdict crosses over as a job output that is validated as
-  # data. A review cancelled by a newer push reports nothing.
+  # data. The validating script comes from main, like the review instructions,
+  # so a PR cannot edit the script that judges it. A review cancelled by a newer
+  # push reports nothing.
   report:
     name: Report review verdict
     needs: review
@@ -142,6 +144,7 @@ jobs:
       - name: Checkout review scripts
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          ref: main
           sparse-checkout: scripts/claude-review
           persist-credentials: false
 
