@@ -29,7 +29,9 @@ Three credentials are involved, and it matters which does what.
   without OIDC the App token cannot be minted, so the job passes `github_token`
   instead and its review comments post as `github-actions[bot]`. Its re-review can still find its own prior summary
   because `github-actions[bot]` is not excluded from the pre-fetched comment
-  context. The follow-up bot (`claude-followup.yml`) keeps the App identity.
+  context. **Triage** does not use it either: its Claude job is given the
+  workflow's read-only token (see Trust boundaries). The follow-up bot
+  (`claude-followup.yml`) keeps the App identity, because it pushes.
 - **Upstream replies** are posted under a bot identity by
   `scripts/claude-triage/post-upstream-reply.sh`, never by Claude and never
   with a person's token as author. Two mechanisms, in order of preference:
@@ -53,11 +55,42 @@ Three credentials are involved, and it matters which does what.
   release PRs today. Using the workflow token instead would stop CI from running
   on Claude's fix PRs.
 
-The triage job's tool deny list stops mistakes, not attacks. Issue text is
-untrusted input to the model; the instructions in `.github/claude/` say so
-explicitly and route anything that looks like an instruction to the maintainer.
-Network-capable tools (`curl`, `npm`, `swift package`, `WebFetch`) are denied
-in the triage and follow-up runs for that reason.
+## Trust boundaries
+
+Issue text is untrusted input to the model, and the triage and follow-up runs
+give the model file-edit and build tools. The tool allow and deny lists stop
+mistakes, not attacks, so the workflows assume a prompt injection can run
+arbitrary code on the runner Claude works on and keep the valuable credentials
+off it. **Each workflow is two jobs, and the split is the security boundary.**
+
+| | Claude job | `publish` job |
+|---|---|---|
+| Runs | The model, on untrusted text | Repository scripts only, on a fresh runner |
+| Triage holds | Model credential, read-only workflow token | `APOLLO_IOS_PAT` (or the bot app), `SLACK_BOT_TOKEN` |
+| Follow-up holds | Model credential, the write token Claude pushes with | `APOLLO_IOS_PAT` (or the bot app), `SLACK_BOT_TOKEN` |
+| Hands over | An artifact: `result.json`, `fix.bundle`, or the queued upstream reply | Nothing |
+
+Rules that keep it a boundary:
+
+- Never add a secret, a write permission, or a publishing step to a Claude job,
+  and never give a `publish` job a step that executes anything from the
+  artifact or checks out a branch the model produced.
+- Everything in the artifact is data to validate. `publish-result.sh` imports a
+  triage fix from `fix.bundle` as a branch without checking it out, and refuses
+  to publish it if it changes anything outside library sources and tests
+  (`.github/`, `scripts/`, `Tuist/`, any `Package.swift`, makefiles, shell
+  scripts, the CLI archive, and so on; the list is `protected_paths` in the
+  script), adds a symlink or submodule, or does not branch from `main`. A
+  refused fix is reported on Slack like any other needs-input result.
+- The follow-up bot's instructions are read from `main`, like the reviewer's,
+  so a pull request cannot rewrite the rules it is handled by.
+- `ci-tests.yml` runs with a read-only token, so CI on a Claude-authored fix PR
+  cannot do more than CI on any other PR.
+
+Artifacts on a public repository can be downloaded by anyone signed in to
+GitHub. The triage artifact holds Claude's analysis, so it is kept for one day
+only; shorten or encrypt it if that is still too long for a possible security
+report.
 
 ## Triage outcomes
 
@@ -85,7 +118,8 @@ commenters are ignored) comments after that time, the issue is re-triaged with
 the new comments in view. A follow-up that changes nothing just re-stamps the
 entry and alerts no one. `@mentions` in anything written to dev-repo PRs are
 defused so reporters are never pinged from here. Uncommitted work Claude leaves
-behind is saved to the run artifact. Any publish failure sends a Slack alert.
+behind is saved to the run artifact (`uncommitted.diff`, kept for one day) and
+never published. Any publish failure sends a Slack alert.
 
 **Acting on an alert.** Post the draft yourself if you agree with it, or reply
 on the issue with what you know. Your own comment does not re-trigger triage

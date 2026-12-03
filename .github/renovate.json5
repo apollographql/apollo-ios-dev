@@ -1,3 +1,7 @@
 {
-  "$schema": "https://docs.renovatebot.com/renovate-schema.json"
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  // Actions are pinned to commit SHAs; this keeps the pins moving.
+  "extends": ["helpers:pinGitHubActionDigests"],
+  // Gives a compromised release time to be noticed before it is proposed here.
+  "minimumReleaseAge": "7 days"
 }

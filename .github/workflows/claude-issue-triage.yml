@@ -25,6 +25,9 @@ concurrency:
   group: claude-issue-triage
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 env:
   UPSTREAM_REPO: apollographql/apollo-ios
   DEV_REPO: ${{ github.repository }}
@@ -39,11 +42,13 @@ jobs:
     timeout-minutes: 5
     outputs:
       issues: ${{ steps.discover.outputs.issues }}
+      triaged_at: ${{ steps.discover.outputs.triaged_at }}
     steps:
       - name: Checkout Repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           sparse-checkout: scripts/claude-triage
+          persist-credentials: false
       - name: Discover
         id: discover
         env:
@@ -54,6 +59,10 @@ jobs:
           INPUT_ISSUE: ${{ github.event.inputs.issue_number || github.event.client_payload.issue_number || '' }}
           INPUT_FORCE: ${{ github.event.inputs.force || github.event.client_payload.force || 'false' }}
         run: |
+          # Recorded before discovery, and here rather than on the runner Claude
+          # works on, so a reporter comment posted during the run still counts
+          # as new next time and the model cannot choose the value.
+          echo "triaged_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
           args=()
           if [[ -n "$INPUT_ISSUE" ]]; then
             args+=(--issue "$INPUT_ISSUE")
@@ -63,50 +72,40 @@ jobs:
           echo "Issues to triage: $issues"
           echo "issues=$issues" >> "$GITHUB_OUTPUT"
 
+  # Issue text is untrusted input, and this job gives the model file-edit and
+  # build tools, so treat everything on this runner as attacker-controlled once
+  # the Claude step has started. It therefore holds no secret except the model
+  # credential and a read-only token, and nothing it produces is executed:
+  # the result leaves as an artifact that the `publish` job validates on a
+  # fresh runner. Do not add secrets, write permissions, or publishing steps here.
   triage:
     name: Triage apollo-ios#${{ matrix.issue }}
     needs: discover
     if: needs.discover.outputs.issues != '[]' && needs.discover.outputs.issues != ''
     runs-on: macos-26
-    # The Claude step has its own budget below so that publishing always runs.
-    timeout-minutes: 85
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       max-parallel: 2
       matrix:
         include: ${{ fromJson(needs.discover.outputs.issues) }}
     permissions:
-      contents: write
-      pull-requests: write
-      id-token: write
+      contents: read
+    env:
+      CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"
     steps:
-      # Optional org-owned bot app. When present it opens PRs here and posts
-      # replies upstream directly. Without it, PRs are opened with APOLLO_IOS_PAT
-      # and upstream replies go through the post-triage-reply relay workflow in
-      # apollo-ios, which posts them as github-actions[bot]. The Claude App token
-      # cannot be used for either: the action revokes it at the end of its own
-      # step and it is scoped to this repository only.
-      - name: Create bot token
-        id: bot
-        if: vars.CLAUDE_BOT_APP_ID != ''
-        uses: actions/create-github-app-token@v2
-        with:
-          app-id: ${{ vars.CLAUDE_BOT_APP_ID }}
-          private-key: ${{ secrets.CLAUDE_BOT_APP_PRIVATE_KEY }}
-          owner: apollographql
-          repositories: apollo-ios,apollo-ios-dev
-
-      - uses: maxim-lobanov/setup-xcode@v1
+      - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
         with:
           xcode-version: ${{ env.XCODE_VERSION }}
 
       - name: Checkout Repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Install Tuist
-        uses: jdx/mise-action@v4
+        uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
 
       - name: Configure Git
         uses: ./.github/actions/configure-git
@@ -114,26 +113,26 @@ jobs:
           user: claude-triage[bot]
           email: claude-triage[bot]@users.noreply.github.com
 
-      # TRIAGED_AT is captured before Claude reads the issue so a reporter
-      # comment posted during the run still counts as new next time.
       - name: Prepare run
         run: |
+          echo "RESULT_DIR=$RUNNER_TEMP/claude-triage" >> "$GITHUB_ENV"
           echo "RESULT_FILE=$RUNNER_TEMP/claude-triage/result.json" >> "$GITHUB_ENV"
-          echo "TRIAGED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
           mkdir -p "$RUNNER_TEMP/claude-triage"
 
-      # Claude only reads and edits the local checkout; every GitHub side
-      # effect happens in "Publish result". The deny list is a guard against
-      # mistakes, not a security boundary: issue text is untrusted input.
+      # The deny list is a guard against mistakes, not a security boundary; the
+      # boundary is that this job has nothing worth stealing and cannot publish.
       - name: Run Claude triage
         id: claude
         continue-on-error: true
         timeout-minutes: 60
-        uses: anthropics/claude-code-action@v1
+        uses: anthropics/claude-code-action@9f8ede8e419ef9c96137a6e6da7e943d25a08412 # v1.0.292
         with:
           # Either credential works; leave the one you are not using unset.
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           anthropic_api_key: ${{ secrets.CLAUDE_API_KEY || secrets.ANTHROPIC_API_KEY }}
+          # The job's own read-only token. Without it the action would mint a
+          # write-capable Claude App token over OIDC, which this job must not hold.
+          github_token: ${{ secrets.GITHUB_TOKEN }}
           prompt: |
             UPSTREAM REPO: ${{ env.UPSTREAM_REPO }}
             ISSUE NUMBER: ${{ matrix.issue }}
@@ -151,6 +150,94 @@ jobs:
             --allowedTools "Read,Glob,Grep,Edit,MultiEdit,Write,Bash(gh issue view:*),Bash(gh issue list:*),Bash(gh pr list:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh search:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git blame:*),Bash(git grep:*),Bash(git checkout -b:*),Bash(git switch:*),Bash(git branch:*),Bash(git add:*),Bash(git commit:*),Bash(git restore:*),Bash(git stash:*),Bash(swift build:*),Bash(swift test:*),Bash(tuist generate:*),Bash(xcodebuild:*),Bash(ls:*),Bash(cat:*),Bash(find:*),Bash(grep:*),Bash(rg:*),Bash(head:*),Bash(tail:*),Bash(wc:*),Bash(jq:*),Bash(mkdir:*)"
             --disallowedTools "Bash(git push:*),Bash(gh pr create:*),Bash(gh pr comment:*),Bash(gh pr edit:*),Bash(gh pr merge:*),Bash(gh issue create:*),Bash(gh issue comment:*),Bash(gh issue edit:*),Bash(gh issue close:*),Bash(gh api:*),Bash(npm:*),Bash(npx:*),Bash(curl:*),Bash(swift package:*),Bash(xcrun:*),WebFetch,WebSearch"
 
+      # A committed fix travels as a git bundle; uncommitted leftovers are saved
+      # for the maintainer and go no further.
+      - name: Package result
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        env:
+          ISSUE_NUMBER: ${{ matrix.issue }}
+        run: |
+          branch="claude/triage/apollo-ios-${ISSUE_NUMBER}"
+          mkdir -p "$RESULT_DIR"
+          if [[ -n "$(git status --porcelain)" ]]; then
+            git status --porcelain > "$RESULT_DIR/uncommitted-status.txt"
+            { git diff; git diff --cached; } > "$RESULT_DIR/uncommitted.diff" || true
+          fi
+          if git rev-parse --verify --quiet "refs/heads/${branch}" >/dev/null &&
+             [[ "$(git rev-list --count "origin/main..refs/heads/${branch}")" -gt 0 ]]; then
+            git bundle create "$RESULT_DIR/fix.bundle" "origin/main..refs/heads/${branch}"
+          fi
+
+      # Readable by anyone signed in to GitHub while it exists, so keep it short-lived.
+      - name: Save triage result
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: triage-result-${{ matrix.issue }}
+          path: ${{ runner.temp }}/claude-triage/
+          if-no-files-found: ignore
+          retention-days: 1
+
+      - name: Fail job if Claude failed
+        if: steps.claude.outcome == 'failure'
+        run: |
+          echo "Claude run failed; the publish job alerts the maintainers on Slack."
+          exit 1
+
+  # The only job that holds publishing credentials. It runs on a fresh runner,
+  # from this repository's own checkout, and treats the artifact as untrusted
+  # data: publish-result.sh validates the result and the fix before acting.
+  # Never run anything from the artifact, and never check the fix branch out.
+  publish:
+    name: Publish apollo-ios#${{ matrix.issue }}
+    needs: [discover, triage]
+    # After a failed triage leg too, so a missing result is still reported;
+    # never after a cancellation.
+    if: ${{ !cancelled() && needs.discover.result == 'success' && needs.discover.outputs.issues != '[]' && needs.discover.outputs.issues != '' }}
+    runs-on: macos-26
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include: ${{ fromJson(needs.discover.outputs.issues) }}
+    permissions:
+      contents: read
+    steps:
+      # Optional org-owned bot app. When present it opens PRs here and posts
+      # replies upstream directly. Without it, PRs are opened with APOLLO_IOS_PAT
+      # and upstream replies go through the post-triage-reply relay workflow in
+      # apollo-ios, which posts them as github-actions[bot].
+      - name: Create bot token
+        id: bot
+        if: vars.CLAUDE_BOT_APP_ID != ''
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2.2.2
+        with:
+          app-id: ${{ vars.CLAUDE_BOT_APP_ID }}
+          private-key: ${{ secrets.CLAUDE_BOT_APP_PRIVATE_KEY }}
+          owner: apollographql
+          repositories: apollo-ios,apollo-ios-dev
+
+      - name: Checkout Repo
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Configure Git
+        uses: ./.github/actions/configure-git
+        with:
+          user: claude-triage[bot]
+          email: claude-triage[bot]@users.noreply.github.com
+
+      - name: Download triage result
+        continue-on-error: true
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: triage-result-${{ matrix.issue }}
+          path: ${{ runner.temp }}/claude-triage
+
       - name: Publish result
         id: publish
         env:
@@ -161,21 +248,8 @@ jobs:
           AUTO_COMMENT: ${{ vars.CLAUDE_TRIAGE_AUTO_COMMENT || 'true' }}
           ISSUE_NUMBER: ${{ matrix.issue }}
           TRIGGER_REASON: ${{ matrix.reason }}
+          TRIAGED_AT: ${{ needs.discover.outputs.triaged_at }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
           SLACK_CHANNEL_ID: ${{ vars.CLAUDE_TRIAGE_SLACK_CHANNEL_ID || 'C06VAE92F7A' }}
-        run: scripts/claude-triage/publish-result.sh "$RESULT_FILE"
-
-      - name: Save triage result
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: triage-result-${{ matrix.issue }}
-          path: ${{ runner.temp }}/claude-triage/
-          if-no-files-found: ignore
-
-      - name: Fail job if Claude failed
-        if: steps.claude.outcome == 'failure'
-        run: |
-          echo "Claude run failed; the maintainers were alerted on Slack."
-          exit 1
+        run: scripts/claude-triage/publish-result.sh "$RUNNER_TEMP/claude-triage/result.json"

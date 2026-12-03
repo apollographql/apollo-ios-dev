@@ -8,21 +8,24 @@ on:
 env:
   XCODE_VERSION: "26.5"
 
+permissions:
+  contents: read
+
 jobs:
   tuist-generation:
     runs-on: macos-26
     timeout-minutes: 8
     name: Run Tuist Generation
     steps:
-    - uses: maxim-lobanov/setup-xcode@v1
+    - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
       with:
         xcode-version: ${{ env.XCODE_VERSION }}
     - name: Checkout Repo
-      uses: actions/checkout@v3
+      uses: actions/checkout@a37ce9120846195fa4ece8f58b268e6043cb2f26 # v3.7.0
     - name: Run Tuist Generation
       uses: ./.github/actions/run-tuist-generation
     - name: Cache Build Dependencies
-      uses: actions/cache@v3
+      uses: actions/cache@6f8efc29b200d32929f49075959781ed54ec270c # v3.5.0
       with:
         path: |
           ./ApolloDev.xcodeproj
@@ -42,11 +45,11 @@ jobs:
           - package: apollo-ios-pagination
     name: Run swift build for SPM packages
     steps:
-    - uses: maxim-lobanov/setup-xcode@v1
+    - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
       with:
         xcode-version: ${{ env.XCODE_VERSION }}
     - name: Checkout Repo
-      uses: actions/checkout@v3
+      uses: actions/checkout@a37ce9120846195fa4ece8f58b268e6043cb2f26 # v3.7.0
     - name: Run Swift Build
       shell: bash
       run: |
@@ -98,13 +101,13 @@ jobs:
             run-js-tests: false
     name: ${{ matrix.name }}
     steps:
-    - uses: maxim-lobanov/setup-xcode@v1
+    - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
       with:
         xcode-version: ${{ env.XCODE_VERSION }}
     - name: Checkout Repo
-      uses: actions/checkout@v3
+      uses: actions/checkout@a37ce9120846195fa4ece8f58b268e6043cb2f26 # v3.7.0
     - name: Retrieve Build Cache
-      uses: actions/cache@v3
+      uses: actions/cache@6f8efc29b200d32929f49075959781ed54ec270c # v3.5.0
       with:
         path: |
           ./ApolloDev.xcodeproj
@@ -126,14 +129,14 @@ jobs:
         npm install && npm test
     - name: Save xcodebuild logs
       if: ${{ failure() }}
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
       with:
         name: ${{ matrix.name }}-logs
         path: |
           DerivedData/Logs/Build
     - name: Save crash logs
       if: ${{ failure() }}
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
       with:
         name: ${{ matrix.name }}-crashes
         path: |
@@ -146,7 +149,7 @@ jobs:
         zip -r ResultBundle.zip ResultBundle.xcresult
     - name: Save test results
       if: ${{ failure() }}
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
       with:
         name: ${{ matrix.name }}-results
         path: |
@@ -157,11 +160,11 @@ jobs:
     timeout-minutes: 20
     name: Codegen Test Configurations - macOS
     steps:
-    - uses: maxim-lobanov/setup-xcode@v1
+    - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
       with:
         xcode-version: ${{ env.XCODE_VERSION }}
     - name: Checkout Repo
-      uses: actions/checkout@v3
+      uses: actions/checkout@a37ce9120846195fa4ece8f58b268e6043cb2f26 # v3.7.0
     - name: Test Codegen Configurations
       shell: bash
       run: |
@@ -174,7 +177,7 @@ jobs:
     needs: [tuist-generation, run-swift-builds, build-and-unit-test, run-codegen-test-configurations]
     name: Send Slack status notification
     steps:
-    - uses: slackapi/slack-github-action@v1.26.0
+    - uses: slackapi/slack-github-action@70cd7be8e40a46e8b0eced40b0de447bdb42f68e # v1.26.0
       with:
         channel-id: ${{ secrets.APOLLO_IOS_HEALTH_SLACK_CHANNEL_ID }}
         payload: |

@@ -11,7 +11,7 @@ source "$codegenDirectory/scripts/version-constants.sh"
 
 NEW_VERSION="$1"
 
- if [[ ! $NEW_VERSION =~ ^[0-9]{1,2}.[0-9]{1,2}.[0-9]{1,2} ]]; then
+ if [[ ! $NEW_VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$ ]]; then
      echo "You must specify a version in the format x.x.x"
      exit 1
  fi
