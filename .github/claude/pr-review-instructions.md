@@ -110,6 +110,9 @@ If this PR already has a summary from this automation, you are re-reviewing:
     category was verified; you did not build or run anything.
   - Under 200 words outside the collapsed block. No praise, no restating the
     PR description.
+- Your final structured output carries `blocking_issues`, the same number as
+  the verdict line (`0` for `No blocking issues found`). It becomes the
+  `Claude review` commit status, so the two must agree.
 - If the PR is a release PR (title starts with `Release`), limit the review to
   version constants, `CHANGELOG.md` completeness against merged PRs since the
   prior tag, and the generated API docs. Do not review the generated docs

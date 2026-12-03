@@ -157,6 +157,32 @@ reported as Claude's.
 Automated PR reviews are deliberately not announced: they land on every PR and
 GitHub already notifies the author.
 
+### The `Claude review` commit status
+
+Each review also sets a `Claude review` status on the PR's head commit:
+
+| Status | Meaning |
+|---|---|
+| Success | The review found no blocking issues. |
+| Failure | The review found one or more blocking issues. |
+| Error | The review did not run (CI failed or was cancelled), did not complete, or returned no usable verdict. |
+
+The reviewer cannot set this itself. A separate `report` job, which the model
+never runs in, holds `statuses: write` and sets the status from the reviewer's
+structured output, accepting only a whole number of blocking issues. The script
+that does this is read from `main`, so a PR cannot edit it to change its own
+status. The workflow file itself still runs from the PR, as every
+`pull_request` workflow does, so someone with write access can still alter the
+job; the status is not tamper-proof against them.
+
+The status is the model's opinion, not an approval: it never counts toward
+required reviews, and text in a PR could talk the model into a passing verdict.
+Treat it as a signal alongside human review.
+
+It is advisory by default. Before making it a required check, note that PRs the
+reviewer skips (drafts, bot PRs such as Renovate, and fork PRs) never receive
+the status and would be blocked.
+
 ## Setup
 
 Secrets:
