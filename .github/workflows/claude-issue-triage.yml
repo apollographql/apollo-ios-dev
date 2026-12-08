@@ -205,19 +205,34 @@ jobs:
     permissions:
       contents: read
     steps:
-      # Optional org-owned bot app. When present it opens PRs here and posts
-      # replies upstream directly. Without it, PRs are opened with APOLLO_IOS_PAT
-      # and upstream replies go through the post-triage-reply relay workflow in
-      # apollo-ios, which posts them as github-actions[bot].
-      - name: Create bot token
+      # Org-owned bot app. It opens PRs here and posts replies upstream directly,
+      # with a separate token for each so neither can write to the other repo.
+      # Without it, PRs are opened with APOLLO_IOS_PAT and upstream replies go
+      # through the post-triage-reply relay workflow in apollo-ios, which posts
+      # them as github-actions[bot].
+      - name: Create dev repo token
         id: bot
-        if: vars.CLAUDE_BOT_APP_ID != ''
+        if: vars.APOLLO_IOS_BOT_APP_ID != ''
         uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2.2.2
         with:
-          app-id: ${{ vars.CLAUDE_BOT_APP_ID }}
-          private-key: ${{ secrets.CLAUDE_BOT_APP_PRIVATE_KEY }}
+          app-id: ${{ vars.APOLLO_IOS_BOT_APP_ID }}
+          private-key: ${{ secrets.APOLLO_IOS_BOT_APP_PRIVATE_KEY }}
           owner: apollographql
-          repositories: apollo-ios,apollo-ios-dev
+          repositories: apollo-ios-dev
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: write
+
+      - name: Create upstream reply token
+        id: upstream-bot
+        if: vars.APOLLO_IOS_BOT_APP_ID != ''
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2.2.2
+        with:
+          app-id: ${{ vars.APOLLO_IOS_BOT_APP_ID }}
+          private-key: ${{ secrets.APOLLO_IOS_BOT_APP_PRIVATE_KEY }}
+          owner: apollographql
+          repositories: apollo-ios
+          permission-issues: write
 
       - name: Checkout Repo
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -242,7 +257,7 @@ jobs:
         id: publish
         env:
           GH_TOKEN: ${{ steps.bot.outputs.token || secrets.APOLLO_IOS_PAT }}
-          UPSTREAM_TOKEN: ${{ steps.bot.outputs.token }}
+          UPSTREAM_TOKEN: ${{ steps.upstream-bot.outputs.token }}
           UPSTREAM_DISPATCH_TOKEN: ${{ secrets.APOLLO_IOS_PAT }}
           ASSIGNEE: ${{ vars.CLAUDE_TRIAGE_ASSIGNEE || 'AnthonyMDev' }}
           AUTO_COMMENT: ${{ vars.CLAUDE_TRIAGE_AUTO_COMMENT || 'true' }}

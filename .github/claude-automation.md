@@ -35,11 +35,9 @@ Three credentials are involved, and it matters which does what.
 - **Upstream replies** are posted under a bot identity by
   `scripts/claude-triage/post-upstream-reply.sh`, never by Claude and never
   with a person's token as author. Two mechanisms, in order of preference:
-  1. An optional org-owned **bot app** (`CLAUDE_BOT_APP_ID` variable,
-     `CLAUDE_BOT_APP_PRIVATE_KEY` secret) installed on `apollo-ios` and
-     `apollo-ios-dev` with Contents, Issues, and Pull requests read/write. When
-     present it posts directly and also opens the dev-repo PRs. Creating it
-     needs an org owner.
+  1. The org-owned **bot app** (`APOLLO_IOS_BOT_APP_ID` variable,
+     `APOLLO_IOS_BOT_APP_PRIVATE_KEY` secret; see Bot app under Setup). When
+     present it posts directly and also opens the dev-repo PRs.
   2. The **relay**: the publish step sends a `post-triage-reply`
      `repository_dispatch` to `apollo-ios` (using `APOLLO_IOS_PAT` only to fire
      the event) and `apollo-ios/.github/workflows/triage-reply-relay.yml` posts
@@ -51,9 +49,8 @@ Three credentials are involved, and it matters which does what.
      admin permissions are needed for this path.
 
   Without the bot app, dev-repo fix PRs are opened with
-  `APOLLO_IOS_PAT` and therefore show the maintainer as author, the same as
-  release PRs today. Using the workflow token instead would stop CI from running
-  on Claude's fix PRs.
+  `APOLLO_IOS_PAT` and therefore show the maintainer as author. Using the
+  workflow token instead would stop CI from running on Claude's fix PRs.
 
 ## Trust boundaries
 
@@ -66,8 +63,8 @@ off it. **Each workflow is two jobs, and the split is the security boundary.**
 | | Claude job | `publish` job |
 |---|---|---|
 | Runs | The model, on untrusted text | Repository scripts only, on a fresh runner |
-| Triage holds | Model credential, read-only workflow token | `APOLLO_IOS_PAT` (or the bot app), `SLACK_BOT_TOKEN` |
-| Follow-up holds | Model credential, the write token Claude pushes with | `APOLLO_IOS_PAT` (or the bot app), `SLACK_BOT_TOKEN` |
+| Triage holds | Model credential, read-only workflow token | The bot app key (or `APOLLO_IOS_PAT`), `SLACK_BOT_TOKEN` |
+| Follow-up holds | Model credential, the Claude App token Claude pushes with | The bot app key (or `APOLLO_IOS_PAT`), `SLACK_BOT_TOKEN` |
 | Hands over | An artifact: `result.json`, `fix.bundle`, or the queued upstream reply | Nothing |
 
 Rules that keep it a boundary:
@@ -82,6 +79,10 @@ Rules that keep it a boundary:
   scripts, the CLI archive, and so on; the list is `protected_paths` in the
   script), adds a symlink or submodule, or does not branch from `main`. A
   refused fix is reported on Slack like any other needs-input result.
+- The bot app's private key can mint a token for everything the app is
+  installed with, whatever a single step asks for. Reference it only in jobs
+  that never run a model: the two `publish` jobs and the release workflows.
+  The follow-up Claude job authenticates as the Claude App for that reason.
 - The follow-up bot's instructions are read from `main`, like the reviewer's,
   so a pull request cannot rewrite the rules it is handled by.
 - `ci-tests.yml` runs with a read-only token, so CI on a Claude-authored fix PR
@@ -193,8 +194,8 @@ Secrets:
 | `CLAUDE_CODE_OAUTH_TOKEN` | Org secret (Claude Code OAuth token); alternative if granted instead. |
 | `ANTHROPIC_API_KEY` | Repo-level fallback for a self-provisioned Console key. Set only one credential. |
 | `SLACK_BOT_TOKEN` | Existing. Needs `chat:write` (and `im:write` for DMs). |
-| `CLAUDE_BOT_APP_PRIVATE_KEY` | Optional bot app private key; enables direct posting and bot-authored PRs. |
-| `APOLLO_IOS_PAT` | Existing. Opens dev-repo PRs when no bot app is configured and fires the upstream relay. Never authors an upstream comment. |
+| `APOLLO_IOS_BOT_APP_PRIVATE_KEY` | Bot app private key; see Bot app below. |
+| `APOLLO_IOS_PAT` | Fallback used only while the bot app is not configured: opens dev-repo PRs, creates draft releases, and fires the upstream relay. Never authors an upstream comment. |
 
 Variables (all optional):
 
@@ -206,7 +207,39 @@ Variables (all optional):
 | `CLAUDE_TRIAGE_SLACK_CHANNEL_ID` | `C06VAE92F7A` (#alerts-client-ios) | Slack channel ID or member ID for every alert, triage and follow-up alike. |
 | `CLAUDE_TRIAGE_LOOKBACK_DAYS` | `3` | Only issues created or updated within this window are examined by the poll. |
 | `CLAUDE_TRIAGE_MAX_PER_RUN` | `3` | Cap on issues triaged per poll. |
-| `CLAUDE_BOT_APP_ID` | unset | Optional bot app ID; see Identity and authentication. |
+| `APOLLO_IOS_BOT_APP_ID` | unset | Bot app ID; see Bot app below. |
+
+### Bot app
+
+One org-owned GitHub App does the work that needs to cross repositories or open
+a pull request, here and in the release workflows, in place of a maintainer's
+personal access token. Creating and installing it needs an org owner.
+
+Install it on `apollo-ios-dev`, `apollo-ios`, `apollo-ios-codegen`, and
+`apollo-ios-xcframework` only, with read and write access to these repository
+permissions: Actions, Contents, Issues, and Pull requests. It needs no webhook
+and no organization or account permissions.
+
+Each step asks for a token narrowed to the repositories and permissions it
+uses, so no token carries everything the app is installed with:
+
+| Workflow | Used for | Repositories | Permissions |
+|---|---|---|---|
+| `create-release-pr.yml` | Opening the release PR | `apollo-ios-dev` | Contents read, Pull requests write |
+| `publish-release.yml` | Draft releases and the CLI asset | `apollo-ios`, `apollo-ios-codegen` | Contents write |
+| `publish-release.yml` | Starting the xcframework release | `apollo-ios-xcframework` | Actions write |
+| `claude-issue-triage.yml` (`publish`) | Fix branch, fix PR, label, reviewer, state branch | `apollo-ios-dev` | Contents, Issues, and Pull requests write |
+| `claude-issue-triage.yml`, `claude-followup.yml` (`publish`) | Upstream replies | `apollo-ios` | Issues write |
+
+A token cannot hold more than the app is installed with, so a new use needs
+both the app permission and the step's `permission-*` input.
+
+While `APOLLO_IOS_BOT_APP_ID` is unset these steps are skipped and the
+workflows fall back to `APOLLO_IOS_PAT`.
+
+`verify-bot-app.yml` mints each token in the table and fails if the app is not
+installed on a repository or lacks a permission. Run it after changing the app
+or rotating its key: `gh workflow run verify-bot-app.yml`.
 
 ## Fork PRs
 

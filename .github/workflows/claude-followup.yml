@@ -18,8 +18,9 @@ permissions:
 jobs:
   # Claude pushes and comments here, so this job holds a write token, and what
   # it reads (the PR, the upstream issue thread) includes text anyone can write.
-  # Keep every other credential out of it: the PAT and the Slack token live in
-  # the `publish` job, on a runner Claude never touched.
+  # Keep every other credential out of it: the bot app key and the Slack token
+  # live in the `publish` job, on a runner Claude never touched. With no
+  # github_token input the action authenticates as the Claude App.
   followup:
     name: Respond to @claude
     # The action also verifies write permission; this gate stops the macOS
@@ -44,20 +45,7 @@ jobs:
       started_at: ${{ steps.prepare.outputs.started_at }}
       claude_outcome: ${{ steps.claude.outcome }}
       has_reply: ${{ steps.queue.outputs.has_reply }}
-      reply_bot_login: ${{ steps.bot.outputs.app-slug && format('{0}[bot]', steps.bot.outputs.app-slug) || 'claude[bot]' }}
     steps:
-      # Optional org-owned bot app. When configured it is passed as github_token
-      # so Claude's gh calls run as that bot instead of the Claude App.
-      - name: Create bot token
-        id: bot
-        if: vars.CLAUDE_BOT_APP_ID != ''
-        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2.2.2
-        with:
-          app-id: ${{ vars.CLAUDE_BOT_APP_ID }}
-          private-key: ${{ secrets.CLAUDE_BOT_APP_PRIVATE_KEY }}
-          owner: apollographql
-          repositories: apollo-ios,apollo-ios-dev
-
       - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
         with:
           xcode-version: ${{ env.XCODE_VERSION }}
@@ -97,7 +85,6 @@ jobs:
           # Either credential works; leave the one you are not using unset.
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           anthropic_api_key: ${{ secrets.CLAUDE_API_KEY || secrets.ANTHROPIC_API_KEY }}
-          github_token: ${{ steps.bot.outputs.token }}
           additional_permissions: |
             actions: read
           claude_args: |
@@ -126,9 +113,10 @@ jobs:
           path: ${{ runner.temp }}/upstream-reply.json
           retention-days: 1
 
-  # Holds the credentials Claude's job must not: the token that fires the
-  # upstream relay and the Slack token. Scripts come from main, and the queued
-  # reply is model-authored data that is validated before anything is posted.
+  # Holds the credentials Claude's job must not: the bot app key (or the token
+  # that fires the upstream relay) and the Slack token. Scripts come from
+  # main, and the queued reply is model-authored data that is validated
+  # before anything is posted.
   publish:
     name: Post reply and notify
     needs: followup
@@ -140,15 +128,16 @@ jobs:
       issues: write
       pull-requests: write
     steps:
-      - name: Create bot token
+      - name: Create upstream reply token
         id: bot
-        if: vars.CLAUDE_BOT_APP_ID != ''
+        if: vars.APOLLO_IOS_BOT_APP_ID != ''
         uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2.2.2
         with:
-          app-id: ${{ vars.CLAUDE_BOT_APP_ID }}
-          private-key: ${{ secrets.CLAUDE_BOT_APP_PRIVATE_KEY }}
+          app-id: ${{ vars.APOLLO_IOS_BOT_APP_ID }}
+          private-key: ${{ secrets.APOLLO_IOS_BOT_APP_PRIVATE_KEY }}
           owner: apollographql
-          repositories: apollo-ios,apollo-ios-dev
+          repositories: apollo-ios
+          permission-issues: write
 
       - name: Fetch publishing scripts
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -220,8 +209,6 @@ jobs:
           # must still be flagged in Slack.
           UPSTREAM_OUTCOME: ${{ steps.upstream.outcome }}
           UPSTREAM_REPLY_URL: ${{ steps.upstream.outputs.reply_url }}
-          # Claude posts as the bot app when one is configured, else as the Claude App.
-          REPLY_BOT_LOGIN: ${{ needs.followup.outputs.reply_bot_login }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
           SLACK_CHANNEL_ID: ${{ vars.CLAUDE_TRIAGE_SLACK_CHANNEL_ID || 'C06VAE92F7A' }}

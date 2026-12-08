@@ -2,7 +2,7 @@ name: "Create Pull Request"
 description: "Creates a pull request with the given parameters."
 inputs:
   access-token:
-    description: "The Personal Access Token with proper permissions to the given repository."
+    description: "A token that can open pull requests in the given repository."
     required: true
   repo:
     description: "The name of the repository to create the PR in."
