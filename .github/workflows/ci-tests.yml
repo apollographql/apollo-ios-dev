@@ -194,6 +194,21 @@ jobs:
         path: |
           TestResults/ResultBundle.zip
 
+  run-codegen-test-configurations:
+    runs-on: macos-15
+    timeout-minutes: 20
+    name: Codegen Test Configurations - macOS
+    steps:
+    - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
+      with:
+        xcode-version: ${{ env.XCODE_VERSION }}
+    - name: Checkout Repo
+      uses: actions/checkout@a37ce9120846195fa4ece8f58b268e6043cb2f26 # v3.7.0
+    - name: Test Codegen Configurations
+      shell: bash
+      run: |
+        ./scripts/run-test-codegen-configurations.sh -t
+  
   verify-frontend-bundle-latest:
     runs-on: macos-15
     needs: [changes]
