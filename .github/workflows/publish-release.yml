@@ -55,29 +55,9 @@ jobs:
           fi
           echo "RELEASE_VERSION=$releaseVersion" >> "$GITHUB_ENV"
 
-      # Tag Dev, ios, and codegen repos
-      - name: Tag Commits
-        shell: bash
-        run: |
-          git tag "$RELEASE_VERSION"
-          git push --tags
-          cd checkout/apollo-ios
-          git tag "$RELEASE_VERSION"
-          git push --tags
-          cd ../apollo-ios-codegen
-          git tag "$RELEASE_VERSION"
-          git push --tags
-
-      # Extract release notes from CHANGELOG.md
-      - name: Extract Release Notes
-        id: release-notes
-        uses: ./.github/actions/extract-release-notes
-        with:
-          changelog-path: checkout/apollo-ios/CHANGELOG.md
-          versionNumber: ${{ env.RELEASE_VERSION }}
-
       # Two bot app tokens, each limited to the repositories and the one
-      # permission its steps need.
+      # permission its steps need. Minted before the tags are pushed, so a
+      # credential problem fails the run while it can still be re-run.
       - name: Create release token
         id: release-token
         if: vars.APOLLO_IOS_BOT_APP_ID != ''
@@ -99,6 +79,27 @@ jobs:
           owner: apollographql
           repositories: apollo-ios-xcframework
           permission-actions: write
+
+      # Tag Dev, ios, and codegen repos
+      - name: Tag Commits
+        shell: bash
+        run: |
+          git tag "$RELEASE_VERSION"
+          git push --tags
+          cd checkout/apollo-ios
+          git tag "$RELEASE_VERSION"
+          git push --tags
+          cd ../apollo-ios-codegen
+          git tag "$RELEASE_VERSION"
+          git push --tags
+
+      # Extract release notes from CHANGELOG.md
+      - name: Extract Release Notes
+        id: release-notes
+        uses: ./.github/actions/extract-release-notes
+        with:
+          changelog-path: checkout/apollo-ios/CHANGELOG.md
+          versionNumber: ${{ env.RELEASE_VERSION }}
 
       # Create Draft Release on GitHub with tag of version
       - name: Create Draft Release (`apollo-ios`)
