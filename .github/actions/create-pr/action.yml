@@ -2,7 +2,7 @@ name: "Create Pull Request"
 description: "Creates a pull request with the given parameters."
 inputs:
   access-token:
-    description: "The Personal Access Token with proper permissions to the given repository."
+    description: "A token that can open pull requests in the given repository."
     required: true
   repo:
     description: "The name of the repository to create the PR in."
@@ -28,6 +28,12 @@ runs:
     - name: Repository Dispatch
       shell: bash
       run: |
-        gh pr create --repo "${{ inputs.repo }}" --base "${{ inputs.base-branch }}" --head "${{ inputs.head-branch }}" --reviewer "${{ inputs.reviewers }}" --title "${{ inputs.title }}" --body "${{ inputs.body }}"
+        gh pr create --repo "$REPO" --base "$BASE_BRANCH" --head "$HEAD_BRANCH" --reviewer "$REVIEWERS" --title "$TITLE" --body "$BODY"
       env:
         GH_TOKEN: ${{ inputs.access-token }}
+        REPO: ${{ inputs.repo }}
+        BASE_BRANCH: ${{ inputs.base-branch }}
+        HEAD_BRANCH: ${{ inputs.head-branch }}
+        REVIEWERS: ${{ inputs.reviewers }}
+        TITLE: ${{ inputs.title }}
+        BODY: ${{ inputs.body }}
