@@ -1,11 +1,11 @@
-name: "CI Tests (Xcode 15.4)"
+name: "CI Tests"
 
 on:
   pull_request:
     types: [opened, synchronize, reopened]
 
 env:
-  XCODE_VERSION: "15.4"
+  XCODE_VERSION: "16.2"
 
 # CI builds and runs whatever the pull request contains, so it gets a read-only
 # token.
@@ -46,7 +46,7 @@ jobs:
               - '.tuist-version'
 
   tuist-generation:
-    runs-on: macos-14
+    runs-on: macos-15
     needs: [changes]
     if: ${{ needs.changes.outputs.ios == 'true' || needs.changes.outputs.codegen  == 'true' || needs.changes.outputs.pagination  == 'true' || needs.changes.outputs.tuist == 'true' }}
     timeout-minutes: 8
@@ -69,7 +69,7 @@ jobs:
         key: ${{ github.run_id }}-dependencies
 
   run-swift-builds:
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -91,7 +91,7 @@ jobs:
         cd ${{ matrix.package }} && swift build
 
   build-and-unit-test:
-    runs-on: macos-14
+    runs-on: macos-15
     needs: [tuist-generation, changes]
     timeout-minutes: 20
     strategy:
@@ -99,28 +99,28 @@ jobs:
       matrix:
         include:
           # macOS_current
-          - destination: platform=macOS,arch=arm64
+          - destination: platform=macOS,arch=x86_64
             scheme: ApolloTests
             test-plan: Apollo-CITestPlan
             name: Apollo Unit Tests - macOS
             run-js-tests: false
             should-run: ${{ needs.changes.outputs.ios }}
           # Codegen CLI Test
-          - destination: platform=macOS,arch=arm64
+          - destination: platform=macOS,arch=x86_64
             scheme: CodegenCLITests
             test-plan: CodegenCLITestPlan
             name: Codegen CLI Unit Tests - macOS
             run-js-tests: false
             should-run: ${{ needs.changes.outputs.codegen }}
           # CodegenLib Test
-          - destination: platform=macOS,arch=arm64
+          - destination: platform=macOS,arch=x86_64
             scheme: ApolloCodegenTests
             test-plan: Apollo-Codegen-CITestPlan
             name: Codegen Lib Unit Tests - macOS
             run-js-tests: true
             should-run: ${{ needs.changes.outputs.codegen }}
           # ApolloPagination Tests
-          - destination: platform=macOS,arch=arm64
+          - destination: platform=macOS,arch=x86_64
             scheme: ApolloPaginationTests
             test-plan: Apollo-PaginationTestPlan
             name: ApolloPagination Unit Tests - macOS
@@ -195,7 +195,7 @@ jobs:
           TestResults/ResultBundle.zip
 
   run-codegen-test-configurations:
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 20
     name: Codegen Test Configurations - macOS
     steps:
@@ -210,7 +210,7 @@ jobs:
         ./scripts/run-test-codegen-configurations.sh -t
   
   verify-frontend-bundle-latest:
-    runs-on: macos-14
+    runs-on: macos-15
     needs: [changes]
     if: ${{ needs.changes.outputs.codegen  == 'true' }}
     timeout-minutes: 5
@@ -228,7 +228,7 @@ jobs:
         git diff --exit-code
 
   verify-cli-binary-archive:
-    runs-on: macos-14
+    runs-on: macos-15
     needs: [changes]
     if: ${{ needs.changes.outputs.codegen  == 'true' }}
     timeout-minutes: 5
@@ -246,7 +246,7 @@ jobs:
       run: ./cli-version-check.sh
 
   run-cocoapods-integration-tests:
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 20
     name: Cocoapods Integration Tests - macOS
     steps:
