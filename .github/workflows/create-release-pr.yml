@@ -85,10 +85,23 @@ jobs:
         git add -A
         git commit -m "Setting up Release $VERSION_NUMBER"
         git push -u origin "$BRANCH_NAME"
+    # The bot app opens the PR so that CI runs on it; a PR opened with the
+    # workflow token triggers no workflows.
+    - name: Create bot token
+      id: bot
+      if: vars.APOLLO_IOS_BOT_APP_ID != ''
+      uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2.2.2
+      with:
+        app-id: ${{ vars.APOLLO_IOS_BOT_APP_ID }}
+        private-key: ${{ secrets.APOLLO_IOS_BOT_APP_PRIVATE_KEY }}
+        owner: apollographql
+        repositories: apollo-ios-dev
+        permission-contents: read
+        permission-pull-requests: write
     - name: Create Pull Request
       uses: ./.github/actions/create-pr
       with:
-        access-token: ${{ secrets.APOLLO_IOS_PAT }}
+        access-token: ${{ steps.bot.outputs.token || secrets.APOLLO_IOS_PAT }}
         repo: "apollographql/apollo-ios-dev"
         base-branch: ${{ github.ref_name }}
         head-branch: "${{ env.BRANCH_NAME }}"

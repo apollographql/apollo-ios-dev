@@ -76,11 +76,35 @@ jobs:
           changelog-path: checkout/apollo-ios/CHANGELOG.md
           versionNumber: ${{ env.RELEASE_VERSION }}
 
+      # Two bot app tokens, each limited to the repositories and the one
+      # permission its steps need.
+      - name: Create release token
+        id: release-token
+        if: vars.APOLLO_IOS_BOT_APP_ID != ''
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2.2.2
+        with:
+          app-id: ${{ vars.APOLLO_IOS_BOT_APP_ID }}
+          private-key: ${{ secrets.APOLLO_IOS_BOT_APP_PRIVATE_KEY }}
+          owner: apollographql
+          repositories: apollo-ios,apollo-ios-codegen
+          permission-contents: write
+
+      - name: Create xcframework dispatch token
+        id: xcframework-token
+        if: vars.APOLLO_IOS_BOT_APP_ID != ''
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2.2.2
+        with:
+          app-id: ${{ vars.APOLLO_IOS_BOT_APP_ID }}
+          private-key: ${{ secrets.APOLLO_IOS_BOT_APP_PRIVATE_KEY }}
+          owner: apollographql
+          repositories: apollo-ios-xcframework
+          permission-actions: write
+
       # Create Draft Release on GitHub with tag of version
       - name: Create Draft Release (`apollo-ios`)
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.APOLLO_IOS_PAT }}
+          GH_TOKEN: ${{ steps.release-token.outputs.token || secrets.APOLLO_IOS_PAT }}
           RELEASE_NOTES: ${{ steps.release-notes.outputs.release-notes }}
         run: |
           gh release create "$RELEASE_VERSION" 'apollo-ios/CLI/apollo-ios-cli.tar.gz#apollo-ios-cli.tar.gz' -d --repo "apollographql/apollo-ios" -t "$RELEASE_VERSION" --notes "$RELEASE_NOTES"
@@ -91,7 +115,7 @@ jobs:
           release_note="This release is tied to the $RELEASE_VERSION release of the apollo-ios repo, release notes can be found [here](https://github.com/apollographql/apollo-ios/releases/tag/$RELEASE_VERSION)."
           gh release create "$RELEASE_VERSION" -d --repo "apollographql/apollo-ios-codegen" -t "$RELEASE_VERSION" --notes "$release_note"
         env:
-          GH_TOKEN: ${{ secrets.APOLLO_IOS_PAT }}
+          GH_TOKEN: ${{ steps.release-token.outputs.token || secrets.APOLLO_IOS_PAT }}
 
       # Trigger "Release New Version" workflow in the apollo-ios-xcframework repo
       - name: Dispatch apollo-ios-xcframework
@@ -99,5 +123,5 @@ jobs:
         run: |
           gh workflow run release-new-version.yml -f localRef="$LOCAL_REF" -f remoteRef="$RELEASE_VERSION" --repo "apollographql/apollo-ios-xcframework"
         env:
-          GH_TOKEN: ${{ secrets.APOLLO_IOS_PAT }}
+          GH_TOKEN: ${{ steps.xcframework-token.outputs.token || secrets.APOLLO_IOS_PAT }}
           LOCAL_REF: ${{ github.ref_name }}

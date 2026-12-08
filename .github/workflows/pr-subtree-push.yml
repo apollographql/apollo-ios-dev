@@ -112,6 +112,7 @@ jobs:
     name: Publish Release
     permissions:
       contents: read
+      actions: write
     steps:
       - name: Checkout Repo
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -122,5 +123,6 @@ jobs:
         run: |
           gh workflow run publish-release.yml --ref "$BASE_REF"
         env:
-          GH_TOKEN: ${{ secrets.APOLLO_IOS_PAT }}
+          # workflow_dispatch is one of the two events the workflow token may trigger.
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           BASE_REF: ${{ github.event.pull_request.base.ref }}

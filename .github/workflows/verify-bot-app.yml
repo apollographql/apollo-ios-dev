@@ -1,0 +1,57 @@
+name: "Verify Bot App"
+
+# Mints every token the release and triage workflows ask the bot app for. A
+# missing installation or permission fails here instead of halfway through a
+# release. Run it after changing the app or rotating its key, and keep the
+# matrix in step with the Bot app table in .github/claude-automation.md.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/verify-bot-app.yml
+
+permissions: {}
+
+jobs:
+  verify:
+    name: Mint token (${{ matrix.use }})
+    # A fork's pull request gets no secrets, so the check could only fail there.
+    if: >-
+      ${{ github.event_name == 'workflow_dispatch' ||
+          github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - use: release PR
+            repositories: apollo-ios-dev
+            contents: read
+            pull-requests: write
+          - use: draft releases
+            repositories: apollo-ios,apollo-ios-codegen
+            contents: write
+          - use: xcframework dispatch
+            repositories: apollo-ios-xcframework
+            actions: write
+          - use: triage fix PR
+            repositories: apollo-ios-dev
+            contents: write
+            pull-requests: write
+            issues: write
+          - use: upstream reply
+            repositories: apollo-ios
+            issues: write
+    steps:
+      - name: Mint token
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2.2.2
+        with:
+          app-id: ${{ vars.APOLLO_IOS_BOT_APP_ID }}
+          private-key: ${{ secrets.APOLLO_IOS_BOT_APP_PRIVATE_KEY }}
+          owner: apollographql
+          repositories: ${{ matrix.repositories }}
+          permission-actions: ${{ matrix.actions }}
+          permission-contents: ${{ matrix.contents }}
+          permission-issues: ${{ matrix.issues }}
+          permission-pull-requests: ${{ matrix.pull-requests }}
