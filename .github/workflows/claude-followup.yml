@@ -114,8 +114,9 @@ jobs:
           retention-days: 1
 
   # Holds the credentials Claude's job must not: the bot app key (or the token
-  # that fires the upstream relay) and the Slack token. Scripts come from main, and the queued
-  # reply is model-authored data that is validated before anything is posted.
+  # that fires the upstream relay) and the Slack token. Scripts come from
+  # main, and the queued reply is model-authored data that is validated
+  # before anything is posted.
   publish:
     name: Post reply and notify
     needs: followup
