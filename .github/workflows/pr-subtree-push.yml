@@ -26,12 +26,12 @@ jobs:
       releaseVersion: ${{ steps.getVersion.outputs.RELEASE_VERSION }}
     steps:
     - name: Checkout Repo
-      uses: actions/checkout@v4
+      uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       with:
         ref: ${{ github.event.pull_request.base.ref }}
         fetch-depth: 0
     - name: Setup SSH Keys
-      uses: webfactory/ssh-agent@v0.7.0
+      uses: webfactory/ssh-agent@836c84ec59a0e7bc0eabc79988384eb567561ee2 # v0.7.0
       with:
         ssh-private-key: |
           ${{ secrets.APOLLO_IOS_DEPLOY_KEY }}
@@ -72,40 +72,57 @@ jobs:
     - name: Push Subtrees
       if: success()
       shell: bash
+      env:
+        BASE_REF: ${{ github.event.pull_request.base.ref }}
+        IOS_SHA: ${{ steps.split-ios.outputs.split-sha }}
+        CODEGEN_SHA: ${{ steps.split-codegen.outputs.split-sha }}
+        PAGINATION_SHA: ${{ steps.split-pagination.outputs.split-sha }}
       run: |
-        if [ -n "${{ steps.split-ios.outputs.split-sha }}" ]; then
-          git push git@github.com:apollographql/apollo-ios.git ${{ steps.split-ios.outputs.split-sha }}:refs/heads/${{ github.event.pull_request.base.ref }}
+        if [ -n "$IOS_SHA" ]; then
+          git push git@github.com:apollographql/apollo-ios.git "$IOS_SHA:refs/heads/$BASE_REF"
         fi
-        if [ -n "${{ steps.split-codegen.outputs.split-sha }}" ]; then
-          git push git@github.com:apollographql/apollo-ios-codegen.git ${{ steps.split-codegen.outputs.split-sha }}:refs/heads/${{ github.event.pull_request.base.ref }}
+        if [ -n "$CODEGEN_SHA" ]; then
+          git push git@github.com:apollographql/apollo-ios-codegen.git "$CODEGEN_SHA:refs/heads/$BASE_REF"
         fi
-        if [ -n "${{ steps.split-pagination.outputs.split-sha }}" ]; then
-          git push git@github.com:apollographql/apollo-ios-pagination.git ${{ steps.split-pagination.outputs.split-sha }}:refs/heads/${{ github.event.pull_request.base.ref }}
+        if [ -n "$PAGINATION_SHA" ]; then
+          git push git@github.com:apollographql/apollo-ios-pagination.git "$PAGINATION_SHA:refs/heads/$BASE_REF"
         fi
     - name: Push Updated History
       if: success()
       shell: bash
+      env:
+        BASE_REF: ${{ github.event.pull_request.base.ref }}
       run: |
         git fetch
-        if [ "$(git rev-list origin/${{ github.event.pull_request.base.ref }}..HEAD --count)" -eq 0 ]; then
+        if [ "$(git rev-list "origin/$BASE_REF..HEAD" --count)" -eq 0 ]; then
           echo "No local commits to push, skipping."
           exit 0
         fi
         git push || echo "::warning::Failed to push updated history. This is non-fatal — the next successful run will re-sync subtree metadata."
 
   publish-release:
-    if: ${{ github.event.pull_request.merged && startsWith(github.event.pull_request.head.ref, 'release/') }}
+    # Only a release branch in this repository starts a release; a fork can name
+    # its branch anything.
+    if: >-
+      ${{ github.event.pull_request.merged &&
+          startsWith(github.event.pull_request.head.ref, 'release/') &&
+          github.event.pull_request.head.repo.full_name == github.repository }}
     needs: split-subtrees
     runs-on: ubuntu-latest
     name: Publish Release
+    permissions:
+      contents: read
+      actions: write
     steps:
       - name: Checkout Repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Configure Git
         uses: ./.github/actions/configure-git
       - name: Trigger publish-release workflow
         shell: bash
         run: |
-          gh workflow run publish-release.yml --ref ${{ github.event.pull_request.base.ref }}
+          gh workflow run publish-release.yml --ref "$BASE_REF"
         env:
-          GH_TOKEN: ${{ secrets.APOLLO_IOS_PAT }}
+          # workflow_dispatch is one of the two events the workflow token may trigger.
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}

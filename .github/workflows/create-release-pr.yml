@@ -11,19 +11,24 @@ env:
   BRANCH_NAME: "release/${{ github.event.inputs.versionNumber }}"
   VERSION_NUMBER: ${{ github.event.inputs.versionNumber }}
 
+permissions:
+  contents: write
+
 jobs:
   create-release-pr:
     runs-on: macos-latest
     timeout-minutes: 5
     name: "Create Release PR"
     steps:
+    - name: Validate Version Number
+      shell: bash
+      run: |
+        if ! [[ "$VERSION_NUMBER" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$ ]]; then
+          echo "::error::Version must look like 1.2.3 or 1.2.3-beta.1, got '$VERSION_NUMBER'"
+          exit 1
+        fi
     - name: Checkout Repo
-      uses: actions/checkout@v4
-    - name: Setup SSH Keys
-      uses: webfactory/ssh-agent@v0.7.0
-      with:
-        ssh-private-key: |
-          ${{ secrets.APOLLO_IOS_DEV_DEPLOY_KEY }}
+      uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
     - name: Configure Git
       uses: ./.github/actions/configure-git
     - name: Get Previous Version
@@ -34,7 +39,7 @@ jobs:
     - name: Set New Version
       shell: bash
       run: |
-        sh ./scripts/set-version.sh "${{ env.VERSION_NUMBER }}"
+        sh ./scripts/set-version.sh "$VERSION_NUMBER"
     - name: Generate Documentation
       shell: bash
       run: |
@@ -49,7 +54,7 @@ jobs:
       run: |
         # Insert new version section at the top of CHANGELOG.md after the title
         changelog_file="apollo-ios/CHANGELOG.md"
-        new_version="${{ env.VERSION_NUMBER }}"
+        new_version="$VERSION_NUMBER"
 
         # Create temporary file with new version section
         {
@@ -61,17 +66,38 @@ jobs:
         } > "${changelog_file}.tmp"
 
         mv "${changelog_file}.tmp" "$changelog_file"
+    # The bot app opens the PR so that CI runs on it; a PR opened with the
+    # workflow token triggers no workflows. Minted before the branch is pushed,
+    # so a credential problem fails the run while it can still be re-run.
+    - name: Create bot token
+      id: bot
+      if: vars.APOLLO_IOS_BOT_APP_ID != ''
+      uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2.2.2
+      with:
+        app-id: ${{ vars.APOLLO_IOS_BOT_APP_ID }}
+        private-key: ${{ secrets.APOLLO_IOS_BOT_APP_PRIVATE_KEY }}
+        owner: apollographql
+        repositories: apollo-ios-dev
+        permission-contents: read
+        permission-pull-requests: write
+    # Loaded only after the documentation and CLI builds, so their dependencies
+    # and build plugins never run beside the deploy key.
+    - name: Setup SSH Keys
+      uses: webfactory/ssh-agent@836c84ec59a0e7bc0eabc79988384eb567561ee2 # v0.7.0
+      with:
+        ssh-private-key: |
+          ${{ secrets.APOLLO_IOS_DEV_DEPLOY_KEY }}
     - name: Commit and Push Branch
       shell: bash
       run: |
-        git checkout -b ${{ env.BRANCH_NAME }}
+        git checkout -b "$BRANCH_NAME"
         git add -A
-        git commit -m "Setting up Release ${{ env.VERSION_NUMBER }}"
-        git push -u origin ${{ env.BRANCH_NAME }}
+        git commit -m "Setting up Release $VERSION_NUMBER"
+        git push -u origin "$BRANCH_NAME"
     - name: Create Pull Request
       uses: ./.github/actions/create-pr
       with:
-        access-token: ${{ secrets.APOLLO_IOS_PAT }}
+        access-token: ${{ steps.bot.outputs.token || secrets.APOLLO_IOS_PAT }}
         repo: "apollographql/apollo-ios-dev"
         base-branch: ${{ github.ref_name }}
         head-branch: "${{ env.BRANCH_NAME }}"
