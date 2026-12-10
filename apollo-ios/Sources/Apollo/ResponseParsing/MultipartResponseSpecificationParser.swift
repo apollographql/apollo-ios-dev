@@ -10,13 +10,18 @@ protocol MultipartResponseSpecificationParser {
 
   /// Called to process each chunk in a multipart response.
   ///
-  /// - Parameter data: Response data for a single chunk of a multipart response.
+  /// - Parameters:
+  ///   - multipartChunk: Response data for a single chunk of a multipart response.
+  ///   - deserializer: The ``JSONResponseDeserializer`` that reads the JSON data of the chunk.
   /// - Returns: A ``JSONObject`` for the parsed chunk.
   ///            It is possible for parsing to succeed and return a `nil` data value.
   ///            This should only happen when the chunk was successfully parsed but there is no
   ///            action to take on the message, such as a heartbeat message. Successful results
   ///            with a `nil` data value will not be returned to the user.
-  static func parse(multipartChunk: Data) throws -> JSONObject?
+  static func parse(
+    multipartChunk: Data,
+    deserializer: any JSONResponseDeserializer
+  ) throws -> JSONObject?
 
 }
 

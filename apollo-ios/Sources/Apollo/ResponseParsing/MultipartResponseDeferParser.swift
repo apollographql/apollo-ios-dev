@@ -28,16 +28,16 @@ public struct MultipartResponseDeferParser: MultipartResponseSpecificationParser
     case json(object: JSONObject)
     case unknown
 
-    init(_ value: Data) {
-      self = Self.parse(value)
+    init(_ value: Data, deserializer: any JSONResponseDeserializer) {
+      self = Self.parse(value, deserializer: deserializer)
     }
 
-    private static func parse(_ dataLine: Data) -> DataLine {
+    private static func parse(_ dataLine: Data, deserializer: any JSONResponseDeserializer) -> DataLine {
       if let contentType = MultipartResponseParsing.ContentTypeDataLine(dataLine) {
         return .contentHeader(type: contentType)
       }
 
-      if let jsonObject = try? JSONSerializationFormat.deserialize(data: dataLine) as JSONObject {
+      if let jsonObject = try? deserializer.deserialize(data: dataLine) {
         return .json(object: jsonObject)
       }
 
@@ -52,10 +52,13 @@ public struct MultipartResponseDeferParser: MultipartResponseSpecificationParser
 
   static let protocolSpec: String = "deferSpec=20220824"
 
-  static func parse(multipartChunk chunk: Data) throws -> JSONObject? {
+  static func parse(
+    multipartChunk chunk: Data,
+    deserializer: any JSONResponseDeserializer
+  ) throws -> JSONObject? {
     var dataLines = MultipartResponseParsing.DataLineIterator(data: chunk)
     while let dataLine = dataLines.next() {
-      switch DataLine(dataLine) {
+      switch DataLine(dataLine, deserializer: deserializer) {
       case let .contentHeader(contentType):
         guard SupportedContentTypes.contains(contentType) else {
           throw ParsingError.unsupportedContentType(type: contentType.valueString)

@@ -32,13 +32,13 @@ public struct MultipartResponseSubscriptionParser: MultipartResponseSpecificatio
     case json(object: JSONObject)
     case unknown
 
-    init(_ value: Data) {
-      self = Self.parse(value)
+    init(_ value: Data, deserializer: any JSONResponseDeserializer) {
+      self = Self.parse(value, deserializer: deserializer)
     }
 
     static let HeartbeatMessage: Data = Data([0x7b, 0x7d]) // "{}"
 
-    private static func parse(_ dataLine: Data) -> DataLine {
+    private static func parse(_ dataLine: Data, deserializer: any JSONResponseDeserializer) -> DataLine {
       if dataLine == HeartbeatMessage {
         return .heartbeat
       }
@@ -47,7 +47,7 @@ public struct MultipartResponseSubscriptionParser: MultipartResponseSpecificatio
         return .contentHeader(type: contentType)
       }
 
-      if let jsonObject = try? JSONSerializationFormat.deserialize(data: dataLine) as JSONObject {
+      if let jsonObject = try? deserializer.deserialize(data: dataLine) {
         return .json(object: jsonObject)
       }
 
@@ -62,10 +62,13 @@ public struct MultipartResponseSubscriptionParser: MultipartResponseSpecificatio
 
   static let protocolSpec: String = "subscriptionSpec=1.0"
 
-  static func parse(multipartChunk chunk: Data) throws -> JSONObject? {
+  static func parse(
+    multipartChunk chunk: Data,
+    deserializer: any JSONResponseDeserializer
+  ) throws -> JSONObject? {
     var dataLines = MultipartResponseParsing.DataLineIterator(data: chunk)
     while let dataLine = dataLines.next() {
-      switch DataLine(dataLine) {
+      switch DataLine(dataLine, deserializer: deserializer) {
       case .heartbeat:
         // Periodically sent by the router - noop
         break

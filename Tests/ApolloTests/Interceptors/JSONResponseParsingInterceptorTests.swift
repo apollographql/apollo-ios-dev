@@ -1,5 +1,5 @@
-import ApolloAPI
-import ApolloInternalTestHelpers
+@_spi(Execution) @_spi(Unsafe) import ApolloAPI
+@_spi(Execution) import ApolloInternalTestHelpers
 import Nimble
 import XCTest
 
@@ -156,4 +156,32 @@ class JSONResponseParsingInterceptorTests: XCTestCase {
       )
     )
   }
+
+  // MARK: - Response Deserializer
+
+  private final class KeySelectionSet: MockSelectionSet, @unchecked Sendable {
+    override class var __selections: [Selection] { [.field("key", String.self)] }
+
+    var key: String { __data["key"] }
+  }
+
+  func test__parse__givenInitDeserializer__parsesDeserializerOutput() async throws {
+    let subject = JSONResponseParsingInterceptor(
+      deserializer: StubResponseDeserializer(object: ["data": ["key": "from-deserializer"]])
+    )
+    let streamMocker = AsyncStreamMocker<Data>()
+    streamMocker.emit(Data("not JSON".utf8))
+    streamMocker.finish()
+
+    let results = try await subject.parse(
+      response: HTTPResponse(response: .mock(), chunks: streamMocker.getStream()),
+      for: JSONRequest.mock(operation: MockQuery<KeySelectionSet>(), fetchBehavior: .NetworkOnly),
+      includeCacheRecords: false
+    )
+    .getStream()
+    .getAllValues()
+
+    expect(results.first?.result.data?.key).to(equal("from-deserializer"))
+  }
+
 }

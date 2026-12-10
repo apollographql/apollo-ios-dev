@@ -182,4 +182,31 @@ class UploadRequestTests: XCTestCase {
       """
     expect(actual).to(equal(expectedString))
   }
+
+  func test__requestMultipartFormData__operationsPartIsSerializerOutput() throws {
+    let alphaFile = try GraphQLFile(
+      fieldName: "file",
+      originalName: "a.txt",
+      mimeType: "text/plain",
+      fileURL: TestFileHelper.fileURLForFile(named: "a", extension: "txt")
+    )
+
+    let uploadRequest = UploadRequest(
+      operation: UploadOneFileMutation(file: alphaFile.originalName),
+      graphQLEndpoint: TestURL.mockServer.url,
+      files: [alphaFile],
+      multipartBoundary: "TEST.BOUNDARY",
+      writeResultsToCache: false,
+      requestBodySerializer: StubRequestBodySerializer()
+    )
+
+    let actual = try uploadRequest.requestMultipartFormData().toTestString()
+
+    expect(actual).to(contain("""
+      Content-Disposition: form-data; name="operations"
+
+      stub-request-body
+      """))
+  }
+
 }

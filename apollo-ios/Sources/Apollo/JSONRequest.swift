@@ -27,6 +27,9 @@ public struct JSONRequest<Operation: GraphQLOperation>: GraphQLRequest, AutoPers
 
   public let requestBodyCreator: any JSONRequestBodyCreator
 
+  /// The object that writes the `POST` body of this request. See ``JSONRequestBodySerializer``.
+  public let requestBodySerializer: any JSONRequestBodySerializer
+
   public var apqConfig: AutoPersistedQueryConfiguration
 
   public var isPersistedQueryRetry: Bool = false
@@ -52,6 +55,7 @@ public struct JSONRequest<Operation: GraphQLOperation>: GraphQLRequest, AutoPers
   ///   are disabled.
   ///   - useGETForQueries: `true` if Queries should use `GET` instead of `POST` for HTTP requests. Defaults to `false`.
   ///   - requestBodyCreator: An object conforming to the `JSONRequestBodyCreator` protocol to assist with creating the request body. Defaults to the provided `DefaultRequestBodyCreator` implementation.
+  ///   - requestBodySerializer: An object conforming to the `JSONRequestBodySerializer` protocol that writes the `POST` body. Defaults to the provided `DefaultJSONRequestBodySerializer` implementation.
   public init(
     operation: Operation,
     graphQLEndpoint: URL,
@@ -60,12 +64,14 @@ public struct JSONRequest<Operation: GraphQLOperation>: GraphQLRequest, AutoPers
     requestTimeout: TimeInterval?,
     apqConfig: AutoPersistedQueryConfiguration = .init(),
     useGETForQueries: Bool = false,
-    requestBodyCreator: any JSONRequestBodyCreator = DefaultRequestBodyCreator()
+    requestBodyCreator: any JSONRequestBodyCreator = DefaultRequestBodyCreator(),
+    requestBodySerializer: any JSONRequestBodySerializer = DefaultJSONRequestBodySerializer()
   ) {
     self.operation = operation
     self.graphQLEndpoint = graphQLEndpoint
     self.requestTimeout = requestTimeout
     self.requestBodyCreator = requestBodyCreator
+    self.requestBodySerializer = requestBodySerializer
 
     self.fetchBehavior = fetchBehavior
     self.writeResultsToCache = writeResultsToCache
@@ -136,7 +142,7 @@ public struct JSONRequest<Operation: GraphQLOperation>: GraphQLRequest, AutoPers
       }
     case .POST:
       do {
-        request.httpBody = try JSONSerializationFormat.serialize(value: body)
+        request.httpBody = try requestBodySerializer.serialize(body: body._jsonObject)
         request.httpMethod = GraphQLHTTPMethod.POST.rawValue
       } catch {
         throw GraphQLHTTPRequestError.serializedBodyMessageError
@@ -197,6 +203,7 @@ public struct JSONRequest<Operation: GraphQLOperation>: GraphQLRequest, AutoPers
       && lhs.isPersistedQueryRetry == rhs.isPersistedQueryRetry
       && lhs.useGETForQueries == rhs.useGETForQueries
       && type(of: lhs.requestBodyCreator) == type(of: rhs.requestBodyCreator)
+      && type(of: lhs.requestBodySerializer) == type(of: rhs.requestBodySerializer)
   }
 
   public func hash(into hasher: inout Hasher) {
@@ -210,6 +217,7 @@ public struct JSONRequest<Operation: GraphQLOperation>: GraphQLRequest, AutoPers
     hasher.combine(isPersistedQueryRetry)
     hasher.combine(useGETForQueries)
     hasher.combine("\(type(of: requestBodyCreator))")
+    hasher.combine("\(type(of: requestBodySerializer))")
   }
 
 }

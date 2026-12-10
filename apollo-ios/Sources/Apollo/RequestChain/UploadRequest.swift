@@ -1,5 +1,5 @@
 import Foundation
-import ApolloAPI
+@_spi(Internal) import ApolloAPI
 
 /// A request class allowing for a multipart-upload request.
 public struct UploadRequest<Operation: GraphQLOperation>: GraphQLRequest {
@@ -27,6 +27,9 @@ public struct UploadRequest<Operation: GraphQLOperation>: GraphQLRequest {
 
   public let requestBodyCreator: any JSONRequestBodyCreator
 
+  /// The object that writes the `operations` part of the multipart form. See ``JSONRequestBodySerializer``.
+  public let requestBodySerializer: any JSONRequestBodySerializer
+
   public let files: [GraphQLFile]
 
   public let multipartBoundary: String
@@ -42,17 +45,20 @@ public struct UploadRequest<Operation: GraphQLOperation>: GraphQLRequest {
   ///   - multipartBoundary: [optional] A boundary to use for the multipart request.
   ///   - context: [optional] A context that is being passed through the request chain. Should default to `nil`.
   ///   - requestBodyCreator: An object conforming to the `RequestBodyCreator` protocol to assist with creating the request body. Defaults to the provided `ApolloRequestBodyCreator` implementation.
+  ///   - requestBodySerializer: An object conforming to the `JSONRequestBodySerializer` protocol that writes the `operations` part. Defaults to the provided `DefaultJSONRequestBodySerializer` implementation.
   public init(
     operation: Operation,
     graphQLEndpoint: URL,
     files: [GraphQLFile],
     multipartBoundary: String? = nil,
     writeResultsToCache: Bool,
-    requestBodyCreator: any JSONRequestBodyCreator = DefaultRequestBodyCreator()
+    requestBodyCreator: any JSONRequestBodyCreator = DefaultRequestBodyCreator(),
+    requestBodySerializer: any JSONRequestBodySerializer = DefaultJSONRequestBodySerializer()
   ) {
     self.operation = operation
     self.graphQLEndpoint = graphQLEndpoint
     self.requestBodyCreator = requestBodyCreator
+    self.requestBodySerializer = requestBodySerializer
     self.files = files
     self.multipartBoundary = multipartBoundary ?? "apollo-ios.boundary.\(UUID().uuidString)"
     self.fetchBehavior = FetchBehavior.NetworkOnly
@@ -99,7 +105,7 @@ public struct UploadRequest<Operation: GraphQLOperation>: GraphQLRequest {
     }
     fields["variables"] = variables
 
-    let operationData = try JSONSerializationFormat.serialize(value: fields)
+    let operationData = try requestBodySerializer.serialize(body: fields._jsonObject)
     formData.appendPart(data: operationData, name: "operations")
 
     // If there are multiple files for the same field, make sure to include them with indexes for the field. If there are multiple files for different fields, just use the field name.
@@ -154,6 +160,7 @@ public struct UploadRequest<Operation: GraphQLOperation>: GraphQLRequest {
       && lhs.writeResultsToCache == rhs.writeResultsToCache
       && lhs.requestTimeout == rhs.requestTimeout
       && type(of: lhs.requestBodyCreator) == type(of: rhs.requestBodyCreator)
+      && type(of: lhs.requestBodySerializer) == type(of: rhs.requestBodySerializer)
       && lhs.files == rhs.files
       && lhs.multipartBoundary == rhs.multipartBoundary
   }
@@ -166,6 +173,7 @@ public struct UploadRequest<Operation: GraphQLOperation>: GraphQLRequest {
     hasher.combine(writeResultsToCache)
     hasher.combine(requestTimeout)
     hasher.combine("\(type(of: requestBodyCreator))")
+    hasher.combine("\(type(of: requestBodySerializer))")
     hasher.combine(files)
     hasher.combine(multipartBoundary)
   }
