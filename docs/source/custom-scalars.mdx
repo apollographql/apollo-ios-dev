@@ -195,11 +195,11 @@ To keep the order, use these two hooks:
 - A `JSONRequestBodySerializer`, given to `RequestChainNetworkTransport(requestBodySerializer:)`, writes the JSON body of each `POST` request and of the `operations` part of each upload.
 - A `JSONResponseDeserializer`, given to `JSONResponseParsingInterceptor(deserializer:)` in your `InterceptorProvider`, reads the JSON data of each response.
 
-Keep the order in Foundation types inside the custom scalar's `_jsonValue`, for example a list of `[key, value]` pairs under a key that your app reserves:
+Keep the order in Foundation types inside the custom scalar's `_jsonValue`, for example a list of `[key, value]` pairs under a key that your app reserves. To send back a value that your app did not change with the same text, keep the raw JSON text of each value. `JSONSerialization` changes the text of numbers, for example `1.0` becomes `1` and `1e2` becomes `100`.
 
 ```swift
-// _jsonValue of the scalar: ["$orderedObject": [["zeta", 1], ["alpha", 2]]]
-// Request body that your serializer writes: {"zeta":1,"alpha":2}
+// _jsonValue of the scalar: ["$orderedObject": [["zeta", "1.0"], ["alpha", "\"a\""]]]
+// Request body that your serializer writes: {"zeta":1.0,"alpha":"a"}
 ```
 
 - Your serializer writes this value as one JSON object, in the order of the pairs.
