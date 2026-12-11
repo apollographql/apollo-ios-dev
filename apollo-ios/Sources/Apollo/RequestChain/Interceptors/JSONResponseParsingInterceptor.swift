@@ -4,7 +4,15 @@ import Foundation
 /// A ``ResponseParsingInterceptor`` which uses a ``JSONResponseParser`` to parse JSON response data.
 public actor JSONResponseParsingInterceptor: ResponseParsingInterceptor {
 
-  public init() {}
+  let deserializer: any JSONResponseDeserializer
+
+  /// Designated initializer
+  ///
+  /// - Parameter deserializer: The ``JSONResponseDeserializer`` that reads the JSON data of each response. Defaults to
+  /// a ``DefaultJSONResponseDeserializer``.
+  public init(deserializer: any JSONResponseDeserializer = DefaultJSONResponseDeserializer()) {
+    self.deserializer = deserializer
+  }
 
   private actor ResultStorage<Request: GraphQLRequest> {
     var currentResult: ParsedResult<Request.Operation>?
@@ -22,7 +30,8 @@ public actor JSONResponseParsingInterceptor: ResponseParsingInterceptor {
     let parser = JSONResponseParser(
       response: response.response,
       operationVariables: request.operation.__variables,
-      includeCacheRecords: includeCacheRecords
+      includeCacheRecords: includeCacheRecords,
+      deserializer: deserializer
     )
 
     let storage = ResultStorage<Request>()

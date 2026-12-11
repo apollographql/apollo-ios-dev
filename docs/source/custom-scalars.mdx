@@ -185,3 +185,29 @@ extension MySchema {
     }
 }
 ```
+
+## Keeping the key order of a JSON object
+
+By default, Apollo iOS writes request bodies with sorted keys, and reads responses into Swift dictionaries. A JSON-object custom scalar therefore does not keep the key order that the server sent, or the order that your app set.
+
+To keep the order, use these two hooks:
+
+- A `JSONRequestBodySerializer`, given to `RequestChainNetworkTransport(requestBodySerializer:)`, writes the JSON body of each `POST` request and of the `operations` part of each upload.
+- A `JSONResponseDeserializer`, given to `JSONResponseParsingInterceptor(deserializer:)` in your `InterceptorProvider`, reads the JSON data of each response.
+
+Keep the order in Foundation types inside the custom scalar's `_jsonValue`, for example a list of `[key, value]` pairs under a key that your app reserves. To send back a value that your app did not change with the same text, keep the raw JSON text of each value. `JSONSerialization` changes the text of numbers, for example `1.0` becomes `1` and `1e2` becomes `100`.
+
+```swift
+// _jsonValue of the scalar: ["$orderedObject": [["zeta", "1.0"], ["alpha", "\"a\""]]]
+// Request body that your serializer writes: {"zeta":1.0,"alpha":"a"}
+```
+
+- Your serializer writes this value as one JSON object, in the order of the pairs.
+- Your deserializer finds the object by its response key, and gives this value in place of the object. The deserializer gets only the response data, so a field with an alias has a different response key.
+- Your scalar's `init(_jsonValue:)` reads the pairs.
+
+<Note>
+
+Do not put a type of your own in `_jsonValue`. The normalized cache (`SQLiteNormalizedCache`), the query string of `GET` requests, and the WebSocket transport write these values with `JSONSerialization`, which accepts only Foundation JSON types. With the pair form, these writers send or store the pairs as they are, and a read from the cache keeps the order.
+
+</Note>

@@ -41,6 +41,11 @@ public final class RequestChainNetworkTransport: NetworkTransport, Sendable {
   /// Defaults to a ``DefaultRequestBodyCreator`` initialized with the default configuration.
   public let requestBodyCreator: any JSONRequestBodyCreator
 
+  /// The ``JSONRequestBodySerializer`` given to each ``JSONRequest`` and ``UploadRequest`` that this transport makes.
+  ///
+  /// Defaults to a ``DefaultJSONRequestBodySerializer``.
+  public let requestBodySerializer: any JSONRequestBodySerializer
+
   /// Designated initializer
   ///
   /// - Parameters:
@@ -52,6 +57,7 @@ public final class RequestChainNetworkTransport: NetworkTransport, Sendable {
   ///   are disabled.
   ///   - requestBodyCreator: The `RequestBodyCreator` object to use to build your `URLRequest`. Defaults to the provided `ApolloRequestBodyCreator` implementation.
   ///   - useGETForQueries: Pass `true` if you want to use `GET` instead of `POST` for queries, for example to take advantage of a CDN. Defaults to `false`.
+  ///   - requestBodySerializer: The `JSONRequestBodySerializer` object that writes the JSON body of each request. Defaults to the provided `DefaultJSONRequestBodySerializer` implementation.
   ///   - sendEnhancedClientAwareness: Specifies whether client library metadata is sent in each request `extensions`
   ///   key. Client library metadata is the Apollo iOS library name and version. Defaults to `true`.
   public init(
@@ -62,7 +68,8 @@ public final class RequestChainNetworkTransport: NetworkTransport, Sendable {
     additionalHeaders: [String: String] = [:],
     apqConfig: AutoPersistedQueryConfiguration = .init(),
     requestBodyCreator: any JSONRequestBodyCreator = DefaultRequestBodyCreator(),
-    useGETForQueries: Bool = false
+    useGETForQueries: Bool = false,
+    requestBodySerializer: any JSONRequestBodySerializer = DefaultJSONRequestBodySerializer()
   ) {
     self.urlSession = urlSession
     self.interceptorProvider = interceptorProvider
@@ -72,6 +79,7 @@ public final class RequestChainNetworkTransport: NetworkTransport, Sendable {
     self.apqConfig = apqConfig
     self.requestBodyCreator = requestBodyCreator
     self.useGETForQueries = useGETForQueries
+    self.requestBodySerializer = requestBodySerializer
   }
 
   /// Constructs a GraphQL request for the given operation.
@@ -94,7 +102,8 @@ public final class RequestChainNetworkTransport: NetworkTransport, Sendable {
       requestTimeout: requestConfiguration.requestTimeout,
       apqConfig: self.apqConfig,
       useGETForQueries: self.useGETForQueries,
-      requestBodyCreator: self.requestBodyCreator
+      requestBodyCreator: self.requestBodyCreator,
+      requestBodySerializer: self.requestBodySerializer
     )
     request.addHeaders(self.additionalHeaders)
     return request
@@ -207,7 +216,8 @@ extension RequestChainNetworkTransport: UploadingNetworkTransport {
       graphQLEndpoint: self.endpointURL,
       files: files,
       writeResultsToCache: requestConfiguration.writeResultsToCache,
-      requestBodyCreator: self.requestBodyCreator
+      requestBodyCreator: self.requestBodyCreator,
+      requestBodySerializer: self.requestBodySerializer
     )
     request.addHeaders(self.additionalHeaders)
     return request

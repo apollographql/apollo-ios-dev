@@ -50,16 +50,27 @@ public struct JSONResponseParser: Sendable {
   let operationVariables: GraphQLOperation.Variables?
   let includeCacheRecords: Bool
   let multipartHeader: HTTPURLResponse.MultipartHeaderComponents
+  let deserializer: any JSONResponseDeserializer
 
+  /// Designated initializer
+  ///
+  /// - Parameters:
+  ///   - response: The HTTP response that the data comes from.
+  ///   - operationVariables: The variables of the operation that the response is for.
+  ///   - includeCacheRecords: Indicates if the parsed results must include the records to write to the cache.
+  ///   - deserializer: The ``JSONResponseDeserializer`` that reads the JSON data. Defaults to a
+  ///   ``DefaultJSONResponseDeserializer``.
   public init(
     response: HTTPURLResponse,
     operationVariables: GraphQLOperation.Variables?,
-    includeCacheRecords: Bool
+    includeCacheRecords: Bool,
+    deserializer: any JSONResponseDeserializer = DefaultJSONResponseDeserializer()
   ) {
     self.response = response
     self.multipartHeader = response.multipartHeaderComponents
     self.operationVariables = operationVariables
     self.includeCacheRecords = includeCacheRecords
+    self.deserializer = deserializer
   }
 
   /// Parses GraphQL response data as JSON
@@ -89,7 +100,7 @@ public struct JSONResponseParser: Sendable {
         throw JSONResponseParsingError.invalidMultipartProtocol
       }
 
-      guard let parsedChunk = try parser.parse(multipartChunk: dataChunk) else {
+      guard let parsedChunk = try parser.parse(multipartChunk: dataChunk, deserializer: deserializer) else {
         return nil
       }
 
@@ -118,7 +129,7 @@ public struct JSONResponseParser: Sendable {
     data: Data
   ) async throws -> ParsedResult<Operation> {
     guard
-      let body = try? JSONSerializationFormat.deserialize(data: data) as JSONObject
+      let body = try? deserializer.deserialize(data: data)
     else {
       throw JSONResponseParsingError.couldNotParseToJSON(data: data)
     }

@@ -442,4 +442,143 @@ class JSONResponseParser_SingleResponseParsingTests: XCTestCase {
       )
     )
   }
+
+  // MARK: - Response Deserializer
+
+  private final class OrderedDocumentSelectionSet: MockSelectionSet, @unchecked Sendable {
+    override class var __selections: [Selection] { [.field("document", OrderedDocument.self)] }
+
+    var document: OrderedDocument { __data["document"] }
+  }
+
+  private final class KeySelectionSet: MockSelectionSet, @unchecked Sendable {
+    override class var __selections: [Selection] { [.field("key", String.self)] }
+
+    var key: String { __data["key"] }
+  }
+
+  private static let orderedDocumentText = #"{"zeta":1.0,"alpha":"2","mid":1e2,"neg":-0.10,"flag":true,"none":null}"#
+
+  private static let orderedDocumentResponse = Data(#"{"data":{"document":\#(orderedDocumentText)}}"#.utf8)
+
+  func test__parse__givenCustomDeserializer__parsesDeserializerOutput() async throws {
+    let parser = JSONResponseParser(
+      response: .mock(),
+      operationVariables: nil,
+      includeCacheRecords: false,
+      deserializer: StubResponseDeserializer(object: ["data": ["key": "from-deserializer"]])
+    )
+
+    let response: ParsedResult<MockQuery<KeySelectionSet>>? = try await parser.parse(
+      dataChunk: Data("not JSON".utf8),
+      mergingIncrementalItemsInto: nil
+    )
+
+    expect(response?.result.data?.key).to(equal("from-deserializer"))
+  }
+
+  func test__parse__givenOrderPreservingDeserializer__customScalarReceivesKeysInResponseOrder() async throws {
+    let parser = JSONResponseParser(
+      response: .mock(),
+      operationVariables: nil,
+      includeCacheRecords: false,
+      deserializer: OrderedDocumentTestDeserializer(responseKey: "document")
+    )
+
+    let response: ParsedResult<MockQuery<OrderedDocumentSelectionSet>>? = try await parser.parse(
+      dataChunk: Self.orderedDocumentResponse,
+      mergingIncrementalItemsInto: nil
+    )
+
+    expect(response?.result.data?.document.keys).to(equal(["zeta", "alpha", "mid", "neg", "flag", "none"]))
+  }
+
+  func test__parse__givenOrderPreservingHooks__unchangedScalarIsWrittenBackWithSameText() async throws {
+    let parser = JSONResponseParser(
+      response: .mock(),
+      operationVariables: nil,
+      includeCacheRecords: false,
+      deserializer: OrderedDocumentTestDeserializer(responseKey: "document")
+    )
+
+    let response: ParsedResult<MockQuery<OrderedDocumentSelectionSet>>? = try await parser.parse(
+      dataChunk: Self.orderedDocumentResponse,
+      mergingIncrementalItemsInto: nil
+    )
+    let document = try XCTUnwrap(response?.result.data?.document)
+    let written = try OrderedDocumentTestSerializer().serialize(body: ["document": document._jsonValue])
+
+    expect(String(decoding: written, as: UTF8.self)).to(equal(#"{"document":\#(Self.orderedDocumentText)}"#))
+  }
+
+  func test__parse__givenOrderPreservingHooks__sqliteCacheReadIsWrittenBackWithSameText() async throws {
+    let parser = JSONResponseParser(
+      response: .mock(),
+      operationVariables: nil,
+      includeCacheRecords: true,
+      deserializer: OrderedDocumentTestDeserializer(responseKey: "document")
+    )
+    let (cache, tearDown) = await SQLiteTestCacheProvider.makeNormalizedCache()
+    defer { try? tearDown?() }
+
+    let response: ParsedResult<MockQuery<OrderedDocumentSelectionSet>>? = try await parser.parse(
+      dataChunk: Self.orderedDocumentResponse,
+      mergingIncrementalItemsInto: nil
+    )
+    _ = try await cache.merge(records: try XCTUnwrap(response?.cacheRecords))
+    let records = try await cache.loadRecords(forKeys: ["QUERY_ROOT"])
+    let cachedDocument = try OrderedDocument(_jsonValue: try XCTUnwrap(records["QUERY_ROOT"]?["document"]))
+
+    let written = try OrderedDocumentTestSerializer().serialize(body: ["document": cachedDocument._jsonValue])
+
+    expect(String(decoding: written, as: UTF8.self)).to(equal(#"{"document":\#(Self.orderedDocumentText)}"#))
+  }
+
+  func test__parse__givenDeferMultipartChunkAndCustomDeserializer__parsesDeserializerOutput() async throws {
+    let parser = JSONResponseParser(
+      response: .mock(headerFields: ["Content-Type": "multipart/mixed;boundary=graphql;deferSpec=20220824"]),
+      operationVariables: nil,
+      includeCacheRecords: false,
+      deserializer: StubResponseDeserializer(object: [
+        "data": ["key": "from-deserializer"],
+        "hasNext": true,
+      ])
+    )
+    let chunk = """
+      content-type: application/json
+
+      not JSON
+      """.crlfFormattedData()
+
+    let response: ParsedResult<MockQuery<KeySelectionSet>>? = try await parser.parse(
+      dataChunk: chunk,
+      mergingIncrementalItemsInto: nil
+    )
+
+    expect(response?.result.data?.key).to(equal("from-deserializer"))
+  }
+
+  func test__parse__givenSubscriptionMultipartChunkAndCustomDeserializer__parsesDeserializerOutput() async throws {
+    let parser = JSONResponseParser(
+      response: .mock(headerFields: ["Content-Type": "multipart/mixed;boundary=graphql;subscriptionSpec=1.0"]),
+      operationVariables: nil,
+      includeCacheRecords: false,
+      deserializer: StubResponseDeserializer(object: [
+        "payload": ["data": ["key": "from-deserializer"]]
+      ])
+    )
+    let chunk = """
+      content-type: application/json
+
+      not JSON
+      """.crlfFormattedData()
+
+    let response: ParsedResult<MockSubscription<KeySelectionSet>>? = try await parser.parse(
+      dataChunk: chunk,
+      mergingIncrementalItemsInto: nil
+    )
+
+    expect(response?.result.data?.key).to(equal("from-deserializer"))
+  }
+
 }

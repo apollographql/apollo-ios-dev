@@ -1052,4 +1052,54 @@ class RequestChainNetworkTransportTests: XCTestCase, MockResponseProvider {
     expect(cacheWrites.headers).to(haveCount(1))
     expect(cacheWrites.headers.first?["X-Mutated"]).to(equal("true"))
   }
+
+  // MARK: - Request Body Serializer
+
+  func test__constructRequest__usesTransportRequestBodySerializer() {
+    let transport = RequestChainNetworkTransport(
+      urlSession: session,
+      interceptorProvider: MockProvider(interceptors: []),
+      store: .mock(),
+      endpointURL: serverUrl,
+      requestBodySerializer: StubRequestBodySerializer()
+    )
+
+    let request = transport.constructRequest(
+      for: MockQuery.mock(),
+      fetchBehavior: .NetworkOnly,
+      requestConfiguration: RequestConfiguration()
+    )
+
+    expect(request.requestBodySerializer).to(beAKindOf(StubRequestBodySerializer.self))
+  }
+
+  func test__constructUploadRequest__usesTransportRequestBodySerializer() {
+    let transport = RequestChainNetworkTransport(
+      urlSession: session,
+      interceptorProvider: MockProvider(interceptors: []),
+      store: .mock(),
+      endpointURL: serverUrl,
+      requestBodySerializer: StubRequestBodySerializer()
+    )
+
+    let request = transport.constructUploadRequest(
+      for: MockMutation.mock(),
+      files: [],
+      requestConfiguration: RequestConfiguration()
+    )
+
+    expect(request.requestBodySerializer).to(beAKindOf(StubRequestBodySerializer.self))
+  }
+
+  func test__init__givenNoRequestBodySerializer__usesDefaultSerializer() {
+    let transport = RequestChainNetworkTransport(
+      urlSession: session,
+      interceptorProvider: MockProvider(interceptors: []),
+      store: .mock(),
+      endpointURL: serverUrl
+    )
+
+    expect(transport.requestBodySerializer).to(beAKindOf(DefaultJSONRequestBodySerializer.self))
+  }
+
 }
