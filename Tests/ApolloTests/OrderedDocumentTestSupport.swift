@@ -7,15 +7,15 @@ struct OrderedDocument: CustomScalarType, Hashable {
 
   struct Entry: Hashable {
     let key: String
-    let value: String
+    let rawJSONValue: String
   }
 
   let entries: [Entry]
 
   var keys: [String] { entries.map(\.key) }
 
-  init(_ entries: [(String, String)]) {
-    self.entries = entries.map { Entry(key: $0.0, value: $0.1) }
+  init(_ entries: [(key: String, rawJSONValue: String)]) {
+    self.entries = entries.map { Entry(key: $0.key, rawJSONValue: $0.rawJSONValue) }
   }
 
   init(_jsonValue value: JSONValue) throws {
@@ -31,16 +31,16 @@ struct OrderedDocument: CustomScalarType, Hashable {
         let pair = pair as? [JSONValue],
         pair.count == 2,
         let key = pair[0] as? String,
-        let value = pair[1] as? String
+        let rawJSONValue = pair[1] as? String
       else {
         throw JSONDecodingError.couldNotConvert(value: value, to: OrderedDocument.self)
       }
-      return Entry(key: key, value: value)
+      return Entry(key: key, rawJSONValue: rawJSONValue)
     }
   }
 
   var _jsonValue: JSONValue {
-    [Self.orderedObjectKey: entries.map { [$0.key, $0.value] }]
+    [Self.orderedObjectKey: entries.map { [$0.key, $0.rawJSONValue] }]
   }
 }
 
@@ -66,7 +66,7 @@ struct OrderedDocumentTestSerializer: JSONRequestBodySerializer {
     switch value {
     case let object as JSONObject:
       if object.count == 1, let pairs = object[OrderedDocument.orderedObjectKey] as? [[String]] {
-        let members = try pairs.map { "\(try write($0[0])):\(try write($0[1]))" }
+        let members = try pairs.map { "\(try write($0[0])):\($0[1])" }
         return "{\(members.joined(separator: ","))}"
       }
       let members = try object.keys.sorted().map { "\(try write($0)):\(try write(object[$0]!))" }
@@ -82,7 +82,7 @@ struct OrderedDocumentTestSerializer: JSONRequestBodySerializer {
   }
 }
 
-/// Input constraint: the object at `responseKey` must be flat, with string keys and string values.
+/// Input constraint: the object at `responseKey` must be flat. Its values must be strings, numbers, booleans or null.
 struct OrderedDocumentTestDeserializer: JSONResponseDeserializer {
   let responseKey: String
 
@@ -96,21 +96,21 @@ struct OrderedDocumentTestDeserializer: JSONResponseDeserializer {
       return try DefaultJSONResponseDeserializer().deserialize(data: data)
     }
 
-    let objectText = String(text[open...close])
-    let values = try JSONSerialization.jsonObject(with: Data(objectText.utf8)) as! [String: String]
-    let pairs = keyOrder(in: objectText).map { [$0, values[$0]!] }
+    let pairs = members(in: String(text[open...close]))
     let pairsText = String(decoding: try JSONSerialization.data(withJSONObject: pairs), as: UTF8.self)
     text.replaceSubrange(open...close, with: "{\"\(OrderedDocument.orderedObjectKey)\":\(pairsText)}")
 
     return try DefaultJSONResponseDeserializer().deserialize(data: Data(text.utf8))
   }
 
-  private func keyOrder(in objectText: String) -> [String] {
+  private func members(in objectText: String) -> [[String]] {
     let text = objectText as NSString
-    let keyPattern = try! NSRegularExpression(pattern: #""([^"]*)"\s*:"#)
-    return keyPattern
+    let memberPattern = try! NSRegularExpression(
+      pattern: #""([^"]*)"\s*:\s*("(?:[^"\\]|\\.)*"|[-+.0-9eE]+|true|false|null)"#
+    )
+    return memberPattern
       .matches(in: objectText, range: NSRange(location: 0, length: text.length))
-      .map { text.substring(with: $0.range(at: 1)) }
+      .map { [text.substring(with: $0.range(at: 1)), text.substring(with: $0.range(at: 2))] }
   }
 }
 

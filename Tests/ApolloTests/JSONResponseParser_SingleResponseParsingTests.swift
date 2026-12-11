@@ -457,9 +457,9 @@ class JSONResponseParser_SingleResponseParsingTests: XCTestCase {
     var key: String { __data["key"] }
   }
 
-  private static let orderedDocumentResponse = Data(
-    #"{"data":{"document":{"zeta":"1","alpha":"2","mid":"3"}}}"#.utf8
-  )
+  private static let orderedDocumentText = #"{"zeta":1.0,"alpha":"2","mid":1e2,"neg":-0.10,"flag":true,"none":null}"#
+
+  private static let orderedDocumentResponse = Data(#"{"data":{"document":\#(orderedDocumentText)}}"#.utf8)
 
   func test__parse__givenCustomDeserializer__parsesDeserializerOutput() async throws {
     let parser = JSONResponseParser(
@@ -490,10 +490,28 @@ class JSONResponseParser_SingleResponseParsingTests: XCTestCase {
       mergingIncrementalItemsInto: nil
     )
 
-    expect(response?.result.data?.document.keys).to(equal(["zeta", "alpha", "mid"]))
+    expect(response?.result.data?.document.keys).to(equal(["zeta", "alpha", "mid", "neg", "flag", "none"]))
   }
 
-  func test__parse__givenOrderPreservingDeserializer__sqliteCacheReadKeepsKeyOrder() async throws {
+  func test__parse__givenOrderPreservingHooks__unchangedScalarIsWrittenBackWithSameText() async throws {
+    let parser = JSONResponseParser(
+      response: .mock(),
+      operationVariables: nil,
+      includeCacheRecords: false,
+      deserializer: OrderedDocumentTestDeserializer(responseKey: "document")
+    )
+
+    let response: ParsedResult<MockQuery<OrderedDocumentSelectionSet>>? = try await parser.parse(
+      dataChunk: Self.orderedDocumentResponse,
+      mergingIncrementalItemsInto: nil
+    )
+    let document = try XCTUnwrap(response?.result.data?.document)
+    let written = try OrderedDocumentTestSerializer().serialize(body: ["document": document._jsonValue])
+
+    expect(String(decoding: written, as: UTF8.self)).to(equal(#"{"document":\#(Self.orderedDocumentText)}"#))
+  }
+
+  func test__parse__givenOrderPreservingHooks__sqliteCacheReadIsWrittenBackWithSameText() async throws {
     let parser = JSONResponseParser(
       response: .mock(),
       operationVariables: nil,
@@ -511,7 +529,9 @@ class JSONResponseParser_SingleResponseParsingTests: XCTestCase {
     let records = try await cache.loadRecords(forKeys: ["QUERY_ROOT"])
     let cachedDocument = try OrderedDocument(_jsonValue: try XCTUnwrap(records["QUERY_ROOT"]?["document"]))
 
-    expect(cachedDocument.keys).to(equal(["zeta", "alpha", "mid"]))
+    let written = try OrderedDocumentTestSerializer().serialize(body: ["document": cachedDocument._jsonValue])
+
+    expect(String(decoding: written, as: UTF8.self)).to(equal(#"{"document":\#(Self.orderedDocumentText)}"#))
   }
 
   func test__parse__givenDeferMultipartChunkAndCustomDeserializer__parsesDeserializerOutput() async throws {

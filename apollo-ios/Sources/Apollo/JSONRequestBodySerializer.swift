@@ -19,8 +19,9 @@ import Foundation
 ///  - the normalized cache, when a custom scalar is written to it
 ///
 /// To keep the key order of a JSON-object custom scalar, give the scalar a `_jsonValue` that holds the order in
-/// Foundation types, for example `["$orderedObject": [["b", 1], ["a", 2]]]`, and write that value as one JSON object
-/// in this serializer. The writers in the list above send or store that value as it is.
+/// Foundation types, for example `["$orderedObject": [["b", "1.0"], ["a", "\"x\""]]]` (each value is its raw JSON
+/// text), and write that value as one JSON object in this serializer. The writers in the list above send or store
+/// that value as it is.
 public protocol JSONRequestBodySerializer: Sendable {
 
   /// Writes the JSON body of a GraphQL request.

@@ -18,7 +18,9 @@ import ApolloAPI
 ///
 /// To keep the key order of a JSON-object custom scalar, read that object into a value that holds the order in
 /// Foundation types, for example `["$orderedObject": [["b", 1], ["a", 2]]]`, and read that value in the
-/// `init(_jsonValue:)` of the scalar. The deserializer gets only the response data, so it must find the object by its
+/// `init(_jsonValue:)` of the scalar. To write back a value with the same text, keep the raw JSON text of each value,
+/// for example `["$orderedObject": [["b", "1.0"], ["a", "\"x\""]]]`, because `JSONSerialization` changes the text of
+/// numbers (`1.0` becomes `1`). The deserializer gets only the response data, so it must find the object by its
 /// response key. A field with an alias has a different response key.
 public protocol JSONResponseDeserializer: Sendable {
 

@@ -107,7 +107,7 @@ class JSONRequestTests: XCTestCase {
   }
 
   func test__toURLRequest__givenOrderedScalarInInputObjectAndOrderPreservingSerializer__bodyKeepsScalarKeyOrder() throws {
-    let document = OrderedDocument([("zeta", "1"), ("alpha", "2"), ("mid", "3")])
+    let document = OrderedDocument([("zeta", "1.0"), ("alpha", #""2""#), ("mid", "1e2")])
     let subject = makeRequest(
       variables: ["input": OrderedDocumentInput(document: document)],
       requestBodySerializer: OrderedDocumentTestSerializer()
@@ -116,12 +116,12 @@ class JSONRequestTests: XCTestCase {
     let body = try XCTUnwrap(try subject.toURLRequest().httpBody)
 
     expect(String(decoding: body, as: UTF8.self)).to(equal(
-      #"{"operationName":"TestOperation","query":"query Test","variables":{"input":{"document":{"zeta":"1","alpha":"2","mid":"3"}}}}"#
+      #"{"operationName":"TestOperation","query":"query Test","variables":{"input":{"document":{"zeta":1.0,"alpha":"2","mid":1e2}}}}"#
     ))
   }
 
   func test__orderedDocumentJSONValue__isValidJSONObject() {
-    let document = OrderedDocument([("zeta", "1"), ("alpha", "2")])
+    let document = OrderedDocument([("zeta", "1.0"), ("alpha", #""2""#)])
 
     expect(JSONSerialization.isValidJSONObject(["document": document._jsonValue])).to(beTrue())
   }
