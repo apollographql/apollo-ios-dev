@@ -8,8 +8,8 @@ public actor JSONResponseParsingInterceptor: ResponseParsingInterceptor {
 
   /// Designated initializer
   ///
-  /// - Parameter deserializer: The ``JSONResponseDeserializer`` that reads the JSON data of each response. Defaults to
-  /// a ``DefaultJSONResponseDeserializer``.
+  /// - Parameter deserializer: The ``JSONResponseDeserializer`` that reads the JSON data of each HTTP response. The
+  /// `ApolloWebSocket` transport does not use it. Defaults to a ``DefaultJSONResponseDeserializer``.
   public init(deserializer: any JSONResponseDeserializer = DefaultJSONResponseDeserializer()) {
     self.deserializer = deserializer
   }

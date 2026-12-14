@@ -3,7 +3,8 @@ import ApolloAPI
 
 /// A type that reads the JSON `Data` of a GraphQL response into a ``JSONObject``.
 ///
-/// ``JSONResponseParser`` uses it for a single response and for each part of a multipart response. Supply one to
+/// ``JSONResponseParser`` uses it for a single HTTP response and for each part of a multipart HTTP response. The
+/// `ApolloWebSocket` transport does not use it. Supply one to
 /// ``JSONResponseParsingInterceptor/init(deserializer:)`` to control how the response is read, for example to keep the
 /// key order of a custom scalar.
 ///
@@ -26,7 +27,8 @@ public protocol JSONResponseDeserializer: Sendable {
 
   /// Reads the JSON `Data` of a GraphQL response, or of one part of a multipart response.
   ///
-  /// - Parameter data: The JSON data to read.
+  /// - Parameter data: The JSON data to read. It can be a slice of a larger `Data`, so its `startIndex` can be other
+  ///   than `0`. Use indices from `data.startIndex`, not `data[0]`.
   /// - Returns: The top-level JSON object.
   func deserialize(data: Data) throws -> JSONObject
 }
