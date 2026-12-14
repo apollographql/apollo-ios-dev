@@ -1,3 +1,4 @@
+import Foundation
 import IR
 import GraphQLCompiler
 
@@ -25,7 +26,7 @@ public struct OperationDescriptor: Sendable {
     /// exact data that will be sent by the Apollo network transport when the
     /// operation is executed in a format that can be written to a file.
     ///
-    /// This escapes the newline characters between fragments.
+    /// This escapes the source as the contents of a JSON string.
     case manifestJSONBody
   }
 
@@ -91,24 +92,23 @@ fileprivate extension OperationDescriptor.SourceFormat {
   func formatted(_ operation: OperationDescriptor) -> String {
     var source = operation.underlyingDefinition.source.convertedToSingleLine()
     for fragment in operation.allReferencedFragments {
-      source += formatted(fragment)
+      source += "\n\(fragment.source.convertedToSingleLine())"
     }
 
     switch self {
     case .rawSource:
       return source
     case .manifestJSONBody:
-      return source.replacingOccurrences(of: #"""#, with: #"\""#)
+      return source.jsonStringContents
     }
   }
+}
 
-  private func formatted(_ fragment: CompilationResult.FragmentDefinition) -> String {
-    switch self {
-    case .rawSource:
-      return "\n\(fragment.source.convertedToSingleLine())"
-
-    case .manifestJSONBody:
-      return #"\n\#(fragment.source.convertedToSingleLine())"#
-    }
+fileprivate extension String {
+  var jsonStringContents: String {
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = .withoutEscapingSlashes
+    let encoded = String(decoding: try! encoder.encode(self), as: UTF8.self)
+    return String(encoded.dropFirst().dropLast())
   }
 }

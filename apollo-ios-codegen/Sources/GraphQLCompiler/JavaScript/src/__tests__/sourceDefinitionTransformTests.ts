@@ -219,3 +219,62 @@ interface Pet {
     });
   });
 });
+
+describe("given schema with string arguments", () => {
+  const schemaSDL: string =
+`type Query {
+  search(text: String!): String
+}
+`;
+
+  const schema: GraphQLSchema = loadSchemaFromSources([new Source(schemaSDL, "Test Schema", { line: 1, column: 1 })]);
+
+  describe("given query with multi-line block string argument", () => {
+    const documentString: string =
+`query Test {
+  search(text: """
+    line one
+      line two
+  """)
+}`;
+
+    const document: DocumentNode = parseOperationDocument(
+      new Source(documentString, "Test Query", { line: 1, column: 1 })
+    );
+
+    it("operation definition should have source with block string converted to escaped string.", () => {
+      const compilationResult: CompilationResult = compileDocument(schema, document, false, false, emptyValidationOptions);
+      const operation = compilationResult.operations[0];
+
+      const expected: string =
+`query Test {
+  search(text: "line one\\n  line two")
+}`;
+
+      expect(operation.source).toEqual(expected);
+    });
+  });
+
+  describe("given query with block string argument containing quotes and backslashes", () => {
+    const documentString: string =
+`query Test {
+  search(text: """say "hi" from C:\\path""")
+}`;
+
+    const document: DocumentNode = parseOperationDocument(
+      new Source(documentString, "Test Query", { line: 1, column: 1 })
+    );
+
+    it("operation definition should have source with block string converted to escaped string.", () => {
+      const compilationResult: CompilationResult = compileDocument(schema, document, false, false, emptyValidationOptions);
+      const operation = compilationResult.operations[0];
+
+      const expected: string =
+`query Test {
+  search(text: "say \\"hi\\" from C:\\\\path")
+}`;
+
+      expect(operation.source).toEqual(expected);
+    });
+  });
+});

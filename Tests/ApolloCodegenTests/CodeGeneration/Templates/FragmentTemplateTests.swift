@@ -99,6 +99,37 @@ final class FragmentTemplateTests: XCTestCase, @unchecked Sendable {
     expect(String(actual.reversed())).to(equalLineByLine("\n}", ignoringExtraLines: true))
   }
 
+  func test__render__givenFragmentWithStringArgumentContainingRawStringDelimiters_generatesDefinitionWithExtendedDelimiter() async throws {
+    // given
+    let schemaSDL = """
+      type Query {
+        search(text: String!): String
+      }
+      """
+
+    let document = ##"""
+      fragment TestFragment on Query {
+        search(text: "#tag \\#(x)")
+      }
+      """##
+
+    let expected =
+      ###"""
+      struct TestFragment: TestSchema.SelectionSet, Fragment {
+        static var fragmentDefinition: StaticString {
+          ##"fragment TestFragment on Query { __typename search(text: "#tag \\#(x)") }"##
+        }
+      """###
+
+    // when
+    let (_, template) = try await buildFragmentTemplate(schemaSDL: schemaSDL, document: document)
+
+    let actual = render(template)
+
+    // then
+    expect(actual).to(equalLineByLine(expected, ignoringExtraLines: true))
+  }
+
   func test__render__givenFragmentWithCapitalizationRules_capitalizesTypeNameButNotSource() async throws {
     // given
     let document = """

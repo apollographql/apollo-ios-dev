@@ -101,4 +101,104 @@ class OperationDescriptorTests: XCTestCase {
     // then
     expect(operationDescriptorReferencedFragments).to(equal(builtOperationReferencedFragments))
   }
+  func test__rawSourceText__givenStringArgumentContainingLineSeparator__preservesLineSeparator() async throws {
+    // given
+    schemaSDL = """
+    type Query {
+      search(text: String!): String
+    }
+    """
+
+    document = "query SearchQuery { search(text: \"a\u{2028}b\") }"
+
+    try await getOperation()
+
+    // then
+    expect(self.subject.rawSourceText).to(equal(
+      "query SearchQuery { search(text: \"a\u{2028}b\") }"
+    ))
+  }
+
+  func test__rawSourceText__givenMultiLineBlockStringArgument__preservesArgumentValue() async throws {
+    // given
+    schemaSDL = """
+    type Query {
+      search(text: String!): String
+    }
+    """
+
+    document = #"""
+    query SearchQuery {
+      search(text: """
+        line one
+          line two
+      """)
+    }
+    """#
+
+    try await getOperation()
+
+    // then
+    expect(self.subject.rawSourceText).to(equal(
+      #"query SearchQuery { search(text: "line one\n  line two") }"#
+    ))
+  }
+
+  func test__manifestJSONBody__givenStringArgumentWithQuotesAndBackslashes__decodesToRawSourceText() async throws {
+    // given
+    schemaSDL = """
+    type Query {
+      search(text: String!): String
+      name: String!
+    }
+    """
+
+    document = #"""
+    query SearchQuery {
+      search(text: "say \"hi\" from C:\\path\n")
+      ...NameFragment
+    }
+
+    fragment NameFragment on Query {
+      name
+    }
+    """#
+
+    try await getOperation()
+
+    // when
+    let manifestBody = subject.sourceText(withFormat: .manifestJSONBody)
+    let decoded = try JSONDecoder().decode(String.self, from: Data("\"\(manifestBody)\"".utf8))
+
+    // then
+    expect(decoded).to(equal(self.subject.rawSourceText))
+  }
+
+  func test__manifestJSONBody__givenOperationWithFragment__escapesQuotesAndFragmentSeparator() async throws {
+    // given
+    schemaSDL = """
+    type Query {
+      search(text: String!): String
+      name: String!
+    }
+    """
+
+    document = """
+    query SearchQuery {
+      search(text: "a/b")
+      ...NameFragment
+    }
+
+    fragment NameFragment on Query {
+      name
+    }
+    """
+
+    try await getOperation()
+
+    // then
+    expect(self.subject.sourceText(withFormat: .manifestJSONBody)).to(equal(
+      #"query SearchQuery { search(text: \"a/b\") ...NameFragment }\nfragment NameFragment on Query { __typename name }"#
+    ))
+  }
 }

@@ -18,7 +18,8 @@ import {
   GraphQLError,
   DocumentNode,
   DirectiveNode,
-  DirectiveDefinitionNode
+  DirectiveDefinitionNode,
+  StringValueNode
 } from "graphql";
 import { isNode } from "graphql/language/ast";
 import { validateSDL } from "graphql/validation/validate";
@@ -101,6 +102,11 @@ export function transformToNetworkRequestSourceDefinition(
     Directive: {
       enter(node: DirectiveNode) {
         return stripApolloClientSpecificDirectives(node)
+      }
+    },
+    StringValue: {
+      enter(node: StringValueNode) {
+        return node.block ? { ...node, block: false } : node
       }
     }
   });
