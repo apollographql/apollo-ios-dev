@@ -193,7 +193,7 @@ By default, Apollo iOS writes request bodies with sorted keys, and reads respons
 To keep the order, use these two hooks:
 
 - A `JSONRequestBodySerializer`, given to `RequestChainNetworkTransport(requestBodySerializer:)`, writes the JSON body of each `POST` request and of the `operations` part of each upload.
-- A `JSONResponseDeserializer`, given to `JSONResponseParsingInterceptor(deserializer:)` in your `InterceptorProvider`, reads the JSON data of each response.
+- A `JSONResponseDeserializer`, given to `JSONResponseParsingInterceptor(deserializer:)` in your `InterceptorProvider`, reads the JSON data of each HTTP response, and of each part of a multipart HTTP response. The WebSocket transport does not use it, so a WebSocket response does not keep the order.
 
 Keep the order in Foundation types inside the custom scalar's `_jsonValue`, for example a list of `[key, value]` pairs under a key that your app reserves. To send back a value that your app did not change with the same text, keep the raw JSON text of each value. `JSONSerialization` changes the text of numbers, for example `1.0` becomes `1` and `1e2` becomes `100`.
 
@@ -208,6 +208,6 @@ Keep the order in Foundation types inside the custom scalar's `_jsonValue`, for 
 
 <Note>
 
-Do not put a type of your own in `_jsonValue`. The normalized cache (`SQLiteNormalizedCache`), the query string of `GET` requests, and the WebSocket transport write these values with `JSONSerialization`, which accepts only Foundation JSON types. With the pair form, these writers send or store the pairs as they are, and a read from the cache keeps the order.
+Do not put a type of your own in `_jsonValue`. The normalized cache (`SQLiteNormalizedCache`), the query string of `GET` requests, and the WebSocket transport write these values with `JSONSerialization`, which accepts only Foundation JSON types. With the pair form, these writers send or store the pairs as they are, and a read from the cache keeps the order. Thus, on a `GET` request (including the `GET` retry of an Automatic Persisted Query) or on the WebSocket transport, the server gets the `$orderedObject` pair form as the variable value, not the JSON object. To send the JSON object, use a `POST` request through `RequestChainNetworkTransport`.
 
 </Note>
