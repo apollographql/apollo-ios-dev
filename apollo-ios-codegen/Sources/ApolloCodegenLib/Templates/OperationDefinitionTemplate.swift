@@ -122,6 +122,6 @@ fileprivate extension CompilationResult.OperationType {
 
 fileprivate extension String {
   func formattedSource() -> Self {
-    return "#\"\(convertedToSingleLine())\"#"
+    return convertedToSingleLine().renderedAsRawStringLiteral()
   }
 }

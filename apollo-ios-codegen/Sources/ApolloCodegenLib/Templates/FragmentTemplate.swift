@@ -29,7 +29,7 @@ struct FragmentTemplate: TemplateRenderer {
     \(if: includeDefinition, """
       \(memberAccessControlRenderer.render())\
     static var fragmentDefinition: StaticString {
-        #"\(fragment.definition.source.convertedToSingleLine())"#
+        \(fragment.definition.source.convertedToSingleLine().renderedAsRawStringLiteral())
       }
     
     """)

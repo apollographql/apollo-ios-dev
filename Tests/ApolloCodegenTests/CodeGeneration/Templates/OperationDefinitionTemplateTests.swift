@@ -325,6 +325,38 @@ class OperationDefinitionTemplateTests: XCTestCase {
     expect(actual).to(equalLineByLine(expected, ignoringExtraLines: true))
   }
 
+  func test__generate__givenQueryWithStringArgumentContainingRawStringDelimiters_generatesDefinitionWithExtendedDelimiter() async throws {
+    // given
+    schemaSDL = """
+      type Query {
+        search(text: String!): String
+      }
+      """
+
+    document = ##"""
+      query TestOperation {
+        search(text: "#tag \\#(x)")
+      }
+      """##
+
+    let expected =
+      ###"""
+      struct TestOperationQuery: GraphQLQuery {
+        static let operationName: String = "TestOperation"
+        static let operationDocument: ApolloAPI.OperationDocument = .init(
+          definition: .init(
+            ##"query TestOperation { search(text: "#tag \\#(x)") }"##
+      """###
+
+    // when
+    try await buildSubjectAndOperation()
+
+    let actual = renderSubject()
+
+    // then
+    expect(actual).to(equalLineByLine(expected, ignoringExtraLines: true))
+  }
+
   func test__generate__givenSubscriptionWithCapitalizationRules_capitalizesTypeNameButNotOperationNameOrSource() async throws {
     // given
     schemaSDL = """
