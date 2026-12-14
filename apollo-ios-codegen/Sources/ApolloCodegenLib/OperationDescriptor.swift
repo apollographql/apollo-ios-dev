@@ -106,9 +106,23 @@ fileprivate extension OperationDescriptor.SourceFormat {
 
 fileprivate extension String {
   var jsonStringContents: String {
-    let encoder = JSONEncoder()
-    encoder.outputFormatting = .withoutEscapingSlashes
-    let encoded = String(decoding: try! encoder.encode(self), as: UTF8.self)
-    return String(encoded.dropFirst().dropLast())
+    var escaped = ""
+    escaped.reserveCapacity(utf8.count)
+    for scalar in unicodeScalars {
+      switch scalar {
+      case "\"": escaped += "\\\""
+      case "\\": escaped += "\\\\"
+      case "\n": escaped += "\\n"
+      case "\r": escaped += "\\r"
+      case "\t": escaped += "\\t"
+      case "\u{08}": escaped += "\\b"
+      case "\u{0C}": escaped += "\\f"
+      case "\u{00}"..."\u{1F}":
+        escaped += "\\u" + String(format: "%04x", scalar.value)
+      default:
+        escaped.unicodeScalars.append(scalar)
+      }
+    }
+    return escaped
   }
 }

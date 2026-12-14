@@ -106,7 +106,7 @@ export function transformToNetworkRequestSourceDefinition(
     },
     StringValue: {
       enter(node: StringValueNode) {
-        return node.block ? { ...node, block: false } : node
+        return node.block ? { ...node, block: false } : undefined
       }
     }
   });
