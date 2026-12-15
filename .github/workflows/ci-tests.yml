@@ -155,12 +155,12 @@ jobs:
         scheme: ${{ matrix.scheme }}
         test-plan: ${{ matrix.test-plan }}
     - name: Install Node
-      if: ${{ matrix.run-js-tests == true }}
+      if: ${{ matrix.run-js-tests == true && (matrix.should-run == true || matrix.should-run == 'true') }}
       uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
       with:
         install_args: node
     - name: Run JS Tests
-      if: ${{ matrix.run-js-tests == true }}
+      if: ${{ matrix.run-js-tests == true && (matrix.should-run == true || matrix.should-run == 'true') }}
       shell: bash
       working-directory: apollo-ios-codegen/Sources/GraphQLCompiler/JavaScript/
       run: |
