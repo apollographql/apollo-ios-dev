@@ -3,6 +3,5 @@
   "compilerOptions": {
     "types": ["node", "vitest/globals"],
     "noEmit": true
-  },
-  "files": ["./src/__testUtils__/matchers.ts"]
+  }
 }

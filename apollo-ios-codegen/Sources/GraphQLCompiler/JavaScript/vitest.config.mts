@@ -5,6 +5,5 @@ export default defineConfig({
     globals: true,
     environment: "node",
     include: ["src/**/__tests__/**/*.ts"],
-    setupFiles: ["src/__testUtils__/matchers.ts"],
   },
 });
