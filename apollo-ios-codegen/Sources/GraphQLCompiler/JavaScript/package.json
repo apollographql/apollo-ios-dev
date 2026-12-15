@@ -10,7 +10,7 @@
     "test": "tsc -p tsconfig.test.json && vitest run"
   },
   "engines": {
-    "node": ">=22.16.0"
+    "node": "^24.0.0 || >=26.0.0"
   },
   "dependencies": {
     "graphql": "17.1.0"

@@ -40,7 +40,7 @@ When a PR merges to `main` or `v1`, `.github/workflows/pr-subtree-push.yml` spli
 - **Xcode 26.1+** is the floor for local development. Nothing enforces it and no file records it, so update it here if it changes. CI pins an exact version via `XCODE_VERSION` in `.github/workflows/` and runs on `macos-26` runners.
 - **Swift 6.1** (`swift-tools-version:6.1`); packages also build in Swift 5 mode (`swiftLanguageModes: [.v6, .v5]`).
 - **Tuist** — the pinned version lives in `.mise.toml`, the single source of truth; do not restate it. Install via [Mise](https://mise.jdx.dev/) (`mise install`) or `curl -Ls https://install.tuist.io | bash`.
-- **Node.js** — only for the GraphQL compiler JS tests. The required version is the `engines` field of `apollo-ios-codegen/Sources/GraphQLCompiler/JavaScript/package.json`.
+- **Node.js** — only for building and testing the GraphQL compiler JS frontend. CI uses the version pinned in `.mise.toml` (`mise install`). The `engines` field of `apollo-ios-codegen/Sources/GraphQLCompiler/JavaScript/package.json` is the range `npm install` accepts.
 
 1. `make repo-setup` (points `core.hooksPath` at `.githooks/`)
 2. `tuist generate`
