@@ -1,5 +1,6 @@
 import Foundation
 
+/// Errors thrown when parsing command line arguments for the target configuration scripts.
 public enum ArgumentError: Error, LocalizedError {
   case invalidTargetName(name: String)
   case invalidPackageType(name: String)
