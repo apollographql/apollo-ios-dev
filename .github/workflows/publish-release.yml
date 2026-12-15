@@ -108,13 +108,13 @@ jobs:
           GH_TOKEN: ${{ steps.release-token.outputs.token || secrets.APOLLO_IOS_PAT }}
           RELEASE_NOTES: ${{ steps.release-notes.outputs.release-notes }}
         run: |
-          gh release create "$RELEASE_VERSION" 'apollo-ios/CLI/apollo-ios-cli.tar.gz#apollo-ios-cli.tar.gz' -d --repo "apollographql/apollo-ios" -t "$RELEASE_VERSION" --notes "$RELEASE_NOTES"
+          gh release create "$RELEASE_VERSION" 'apollo-ios/CLI/apollo-ios-cli.tar.gz#apollo-ios-cli.tar.gz' -d --latest=false --repo "apollographql/apollo-ios" -t "$RELEASE_VERSION" --notes "$RELEASE_NOTES"
 
       - name: Create Draft Release (`apollo-ios-codegen`)
         shell: bash
         run: |
           release_note="This release is tied to the $RELEASE_VERSION release of the apollo-ios repo, release notes can be found [here](https://github.com/apollographql/apollo-ios/releases/tag/$RELEASE_VERSION)."
-          gh release create "$RELEASE_VERSION" -d --repo "apollographql/apollo-ios-codegen" -t "$RELEASE_VERSION" --notes "$release_note"
+          gh release create "$RELEASE_VERSION" -d --latest=false --repo "apollographql/apollo-ios-codegen" -t "$RELEASE_VERSION" --notes "$release_note"
         env:
           GH_TOKEN: ${{ steps.release-token.outputs.token || secrets.APOLLO_IOS_PAT }}
 
