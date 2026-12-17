@@ -22,7 +22,7 @@
     "@types/common-tags": "1.8.4",
     "@types/node": "26.6.11",
     "common-tags": "1.8.2",
-    "rollup": "4.70.0",
+    "rollup": "4.70.2",
     "typescript": "7.0.2",
     "vite": "8.4.2",
     "vitest": "5.1.2"
