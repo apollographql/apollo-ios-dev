@@ -120,7 +120,8 @@ export function compileDocument(
   document: DocumentNode,
   legacySafelistingCompatibleOperations: boolean,
   reduceGeneratedSchemaTypes: boolean,
+  minifyOperationSource: boolean,
   validationOptions: ValidationOptions
 ): CompilationResult {
-  return compileToIR(schema, document, legacySafelistingCompatibleOperations, reduceGeneratedSchemaTypes, validationOptions);
+  return compileToIR(schema, document, legacySafelistingCompatibleOperations, reduceGeneratedSchemaTypes, minifyOperationSource, validationOptions);
 }

@@ -93,6 +93,7 @@ public final class GraphQLJSFrontend {
     document: GraphQLDocument,
     experimentalLegacySafelistingCompatibleOperations: Bool = false,
     reduceGeneratedSchemaTypes: Bool,
+    minifyOperationSource: Bool = false,
     validationOptions: ValidationOptions
   ) throws -> CompilationResult {
     return try library.call(
@@ -101,6 +102,7 @@ public final class GraphQLJSFrontend {
       document,
       experimentalLegacySafelistingCompatibleOperations,
       reduceGeneratedSchemaTypes,
+      minifyOperationSource,
       ValidationOptions.Bridged(validationOptions, bridge: self.bridge)
     )
   }
