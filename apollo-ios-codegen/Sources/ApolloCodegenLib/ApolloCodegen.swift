@@ -197,6 +197,7 @@ public final class ApolloCodegen: Sendable {
       experimentalLegacySafelistingCompatibleOperations:
         config.experimentalFeatures.legacySafelistingCompatibleOperations,
       reduceGeneratedSchemaTypes: config.options.reduceGeneratedSchemaTypes,
+      minifyOperationSource: config.options.minifyOperationSource,
       validationOptions: validationOptions
     )
   }

@@ -749,6 +749,19 @@ public struct ApolloCodegenConfiguration: Codable, Equatable, Sendable {
     ///
     /// Defaults to ``SelectionSetDebugDescriptionConformance/include``.
     public let selectionSetDebugDescriptionConformance: SelectionSetDebugDescriptionConformance
+    /// When `true`, the GraphQL source text embedded in generated operation documents is minified
+    /// by stripping characters the GraphQL lexer ignores (insignificant whitespace, commas, and
+    /// comments) within each operation and fragment definition, while preserving string literals
+    /// and the separator between definitions.
+    ///
+    /// Minification changes the bytes that make up each operation document, which changes the
+    /// operation identifier (and any APQ / persisted-query / operation-manifest hash derived from
+    /// it). Enabling this option after a project has already shipped will invalidate existing
+    /// identifiers; projects using a persisted-query safelist must republish their manifest before
+    /// shipping a build with this option enabled.
+    ///
+    /// Defaults to `false`.
+    public let minifyOperationSource: Bool
 
     /// Default property values
     public struct Default {
@@ -767,6 +780,7 @@ public struct ApolloCodegenConfiguration: Codable, Equatable, Sendable {
       public static let appendSchemaTypeFilenameSuffix: Bool = false
       public static let requireNonOptionalMockFields: Bool = true
       public static let selectionSetDebugDescriptionConformance: SelectionSetDebugDescriptionConformance = .include
+      public static let minifyOperationSource: Bool = false
       #if compiler(>=6.2)
       public static let markTypesNonisolated: Bool = true
       #else
@@ -802,6 +816,9 @@ public struct ApolloCodegenConfiguration: Codable, Equatable, Sendable {
     ///     use non-optional parameters and defaults for non-null schema fields.
     ///   - selectionSetDebugDescriptionConformance: When `.include`, generated schema-level
     ///     selection set protocols include conformance to `Swift.CustomDebugStringConvertible`.
+    ///   - minifyOperationSource: When `true`, the GraphQL source text embedded in generated
+    ///     operation documents is minified by stripping lexically-ignored characters within each
+    ///     definition. Changes operation identifiers; defaults to `false`.
     public init(
       additionalCapitalizationRules: [CapitalizationRule] = Default.additionalCapitalizationRules,
       additionalInflectionRules: [InflectionRule] = Default.additionalInflectionRules,
@@ -817,7 +834,8 @@ public struct ApolloCodegenConfiguration: Codable, Equatable, Sendable {
       appendSchemaTypeFilenameSuffix: Bool = Default.appendSchemaTypeFilenameSuffix,
       markTypesNonisolated: Bool = Default.markTypesNonisolated,
       requireNonOptionalMockFields: Bool = Default.requireNonOptionalMockFields,
-      selectionSetDebugDescriptionConformance: SelectionSetDebugDescriptionConformance = Default.selectionSetDebugDescriptionConformance
+      selectionSetDebugDescriptionConformance: SelectionSetDebugDescriptionConformance = Default.selectionSetDebugDescriptionConformance,
+      minifyOperationSource: Bool = Default.minifyOperationSource
     ) {
       self.additionalCapitalizationRules = additionalCapitalizationRules
       self.additionalInflectionRules = additionalInflectionRules
@@ -834,6 +852,7 @@ public struct ApolloCodegenConfiguration: Codable, Equatable, Sendable {
       self.markTypesNonisolated = markTypesNonisolated
       self.requireNonOptionalMockFields = requireNonOptionalMockFields
       self.selectionSetDebugDescriptionConformance = selectionSetDebugDescriptionConformance
+      self.minifyOperationSource = minifyOperationSource
     }
 
     // MARK: Codable
@@ -855,6 +874,7 @@ public struct ApolloCodegenConfiguration: Codable, Equatable, Sendable {
       case markTypesNonisolated
       case requireNonOptionalMockFields
       case selectionSetDebugDescriptionConformance
+      case minifyOperationSource
     }
 
     public init(from decoder: any Decoder) throws {
@@ -950,6 +970,12 @@ public struct ApolloCodegenConfiguration: Codable, Equatable, Sendable {
           SelectionSetDebugDescriptionConformance.self,
           forKey: .selectionSetDebugDescriptionConformance
         ) ?? Default.selectionSetDebugDescriptionConformance
+
+      minifyOperationSource =
+        try values.decodeIfPresent(
+          Bool.self,
+          forKey: .minifyOperationSource
+        ) ?? Default.minifyOperationSource
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -976,6 +1002,9 @@ public struct ApolloCodegenConfiguration: Codable, Equatable, Sendable {
           self.selectionSetDebugDescriptionConformance,
           forKey: .selectionSetDebugDescriptionConformance
         )
+      }
+      if self.minifyOperationSource != Default.minifyOperationSource {
+        try container.encode(self.minifyOperationSource, forKey: .minifyOperationSource)
       }
     }
   }

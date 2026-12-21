@@ -28,6 +28,7 @@ import {
   Kind,
   OperationDefinitionNode,
   print,
+  stripIgnoredCharacters,
   SelectionNode,
   SelectionSetNode,
   typeFromAST,
@@ -59,8 +60,16 @@ export function compileToIR(
   document: DocumentNode,
   legacySafelistingCompatibleOperations: boolean,
   reduceGeneratedSchemaTypes: boolean,
+  minifyOperationSource: boolean,
   validationOptions: ValidationOptions
 ): CompilationResult {
+  function printDefinitionSource(node: OperationDefinitionNode | FragmentDefinitionNode): string {
+    const printed = print(transformToNetworkRequestSourceDefinition(
+      node,
+      legacySafelistingCompatibleOperations
+    ));
+    return minifyOperationSource ? stripIgnoredCharacters(printed) : printed;
+  }
   // Collect fragment definition nodes upfront so we can compile these as we encounter them.
   const fragmentNodeMap = new Map<String, FragmentDefinitionNode>();
 
@@ -221,10 +230,7 @@ export function compileToIR(
       }
     );
 
-    const source = print(transformToNetworkRequestSourceDefinition(
-      operationDefinition,
-      legacySafelistingCompatibleOperations
-    ));
+    const source = printDefinitionSource(operationDefinition);
     const rootType = schema.getRootType(operationType) as GraphQLObjectType;
     const [directives,] = compileDirectives(operationDefinition.directives) ?? [undefined, undefined];
 
@@ -256,10 +262,7 @@ export function compileToIR(
     const name = fragmentDefinition.name.value;
 
     const filePath = filePathForNode(fragmentDefinition);
-    const source = print(transformToNetworkRequestSourceDefinition(
-      fragmentDefinition,
-      legacySafelistingCompatibleOperations
-    ));
+    const source = printDefinitionSource(fragmentDefinition);
     const referencedFragments = new Set<ir.FragmentDefinition>();
 
     const typeCondition = typeFromAST(
