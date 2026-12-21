@@ -68,7 +68,7 @@ describe("operation with referencedFragments", () => {
     fragmentBDocument,
     fragmentCDocument])
 
-  const compilationResult: CompilationResult = compileDocument(schema, document, false, false, emptyValidationOptions);
+  const compilationResult: CompilationResult = compileDocument(schema, document, false, false, false, emptyValidationOptions);
 
   const operationA: OperationDefinition = compilationResult.operations.find(function(element) {
     return element.name == 'OperationA'
@@ -157,7 +157,7 @@ describe("operation with referencedFragments on child entity selection sets", ()
     fragmentBDocument,
     fragmentCDocument])
 
-  const compilationResult: CompilationResult = compileDocument(schema, document, false, false, emptyValidationOptions);
+  const compilationResult: CompilationResult = compileDocument(schema, document, false, false, false, emptyValidationOptions);
 
   const operationA: OperationDefinition = compilationResult.operations.find(function(element) {
     return element.name == 'OperationA'
@@ -221,7 +221,7 @@ fragment FriendFragment on Animal {
   );
 
   it("should flag the referenced fragments as being local cache mutations too.", () => {
-    const compilationResult: CompilationResult = compileDocument(schema, document, false, false, emptyValidationOptions);
+    const compilationResult: CompilationResult = compileDocument(schema, document, false, false, false, emptyValidationOptions);
 
     const speciesFragment: FragmentDefinition = compilationResult.fragments.find(function (element) {
       return element.name == 'SpeciesFragment'
@@ -277,7 +277,7 @@ fragment FriendFragment on Animal {
   );
 
   it("should only flag the cache mutation referenced fragment as being local cache mutation.", () => {
-    const compilationResult: CompilationResult = compileDocument(schema, document, false, false, emptyValidationOptions);
+    const compilationResult: CompilationResult = compileDocument(schema, document, false, false, false, emptyValidationOptions);
     
     const nameFragment: FragmentDefinition = compilationResult.fragments.find(function (element) {
       return element.name == 'NameFragment'
