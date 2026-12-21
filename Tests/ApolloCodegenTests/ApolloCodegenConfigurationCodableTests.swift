@@ -392,6 +392,57 @@ class ApolloCodegenConfigurationCodableTests: XCTestCase {
     expect(actual).to(equal(expected))
   }
 
+  // MARK: - MinifyOperationSource Tests
+
+  func test__decodeOutputOptions__withoutMinifyOperationSource_defaultsToFalse() throws {
+    let options = try JSONDecoder().decode(
+      ApolloCodegenConfiguration.OutputOptions.self,
+      from: "{}".asData
+    )
+
+    expect(options.minifyOperationSource).to(beFalse())
+  }
+
+  func test__decodeOutputOptions__withMinifyOperationSourceTrue_shouldReturnTrue() throws {
+    let options = try JSONDecoder().decode(
+      ApolloCodegenConfiguration.OutputOptions.self,
+      from: """
+        {
+          "minifyOperationSource" : true
+        }
+        """.asData
+    )
+
+    expect(options.minifyOperationSource).to(beTrue())
+  }
+
+  func test__encodeOutputOptions__withMinifyOperationSourceFalse_omitsDefaultValue() throws {
+    let options = ApolloCodegenConfiguration.OutputOptions(
+      markTypesNonisolated: false,
+      minifyOperationSource: false
+    )
+
+    let encoded = try testJSONEncoder.encode(options)
+
+    expect(encoded.asString).toNot(contain("\"minifyOperationSource\""))
+  }
+
+  func test__encodeOutputOptions__withMinifyOperationSourceTrue_roundTrips() throws {
+    let expected = ApolloCodegenConfiguration.OutputOptions(
+      markTypesNonisolated: false,
+      minifyOperationSource: true
+    )
+
+    let encoded = try testJSONEncoder.encode(expected)
+    let actual = try JSONDecoder().decode(
+      ApolloCodegenConfiguration.OutputOptions.self,
+      from: encoded
+    )
+
+    expect(encoded.asString).to(contain("\"minifyOperationSource\" : true"))
+    expect(actual).to(equal(expected))
+  }
+
   // MARK: - SelectionSetDebugDescriptionConformance Tests
 
   func test__decodeOutputOptions__withoutSelectionSetDebugDescriptionConformance_defaultsToInclude() throws {
