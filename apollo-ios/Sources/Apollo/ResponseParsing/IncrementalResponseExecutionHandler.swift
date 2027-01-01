@@ -96,7 +96,7 @@ extension JSONResponseParser {
       let result = try await makeResult { deferrableSelectionSetType in
         let executionResult = try await base.execute(
           selectionSet: deferrableSelectionSetType,
-          in: Operation.self,
+          schema: Operation.Data.Schema.self,
           with: accumulator
         )
         cacheKeys = executionResult?.1
@@ -112,7 +112,7 @@ extension JSONResponseParser {
       let result = try await makeResult { deferrableSelectionSetType in
         let executionResult = try await base.execute(
           selectionSet: deferrableSelectionSetType,
-          in: Operation.self,
+          schema: Operation.Data.Schema.self,
           with: accumulator
         )
 

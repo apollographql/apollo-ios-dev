@@ -231,7 +231,7 @@ public final class GraphQLExecutor<Source: GraphQLExecutionSource> {
     )
   }
 
-  private func execute<
+  func execute<
     Accumulator: GraphQLResultAccumulator
   >(
     selectionSet: any SelectionSet.Type,
