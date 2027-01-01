@@ -45,6 +45,7 @@ extension JSONResponseParser {
       )
       let executionResult = try await base.execute(
         selectionSet: Operation.Data.self,
+        schema: Operation.Data.Schema.self,
         with: accumulator
       )
 
@@ -64,6 +65,7 @@ extension JSONResponseParser {
       let accumulator = DataDictMapper()
       let data = try await base.execute(
         selectionSet: Operation.Data.self,
+        schema: Operation.Data.Schema.self,
         with: accumulator
       )
 
